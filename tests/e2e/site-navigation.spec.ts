@@ -3,10 +3,10 @@ const article = '/research/notes/video2task_goal_reward/';
 const topic = (section: string, path: string[]) => `/${section}/topics/${path.map(encodeURIComponent).join('/')}/`;
 const parents: [string,string][] = [
   [article, topic('research',['具身智能','数据飞轮','视频数据'])],
-  ['/blog/2026-08-14-agent-orchestration/',topic('blog',['agent','编排与运行时'])],
-  ['/reading/reviews/random-graphs/',topic('reading',['数学','网络科学','网络科学引论','随机图'])],
-  ['/musings/after-the-answer/',topic('musings',['教育','评价与成长'])],
-  ['/reading/books/'+encodeURIComponent('网络科学引论')+'/',topic('reading',['数学','网络科学'])],
+  ['/blog/2026-08-14-agent-orchestration/','/blog/'],
+  ['/reading/reviews/random-graphs/','/reading/books/'+encodeURIComponent('网络科学引论')+'/'],
+  ['/musings/after-the-answer/','/musings/'],
+  ['/reading/books/'+encodeURIComponent('网络科学引论')+'/','/reading/'],
   [topic('reading',['数学','网络科学','网络科学引论','随机图']),'/reading/books/'+encodeURIComponent('网络科学引论')+'/'],
   ['/artifacts/campus-market-intel/','/artifacts/'],
   ['/roadmap/graph-reasoning-bench/','/roadmap/graph-ontology-schema/'],
@@ -48,7 +48,7 @@ for (const width of [320,768,1280]) for (const theme of ['dark','light']) {
   });
 }
 
-test('direct article loads and directory levels return to their actual parents',async({page})=>{
+test('articles return to lists or books while research preserves its topic hierarchy',async({page})=>{
   test.setTimeout(90000);
   for (const [route,parent] of parents) {
     const response=await page.goto(route);expect(response?.ok(),route).toBe(true);

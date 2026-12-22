@@ -4,6 +4,7 @@ import sitemap from "@astrojs/sitemap";
 import remarkDisplayMath from "./src/lib/markdown/remarkDisplayMath.ts";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+import rehypeImageSize from "./src/lib/markdown/rehypeImageSize.ts";
 import remarkLegacyCallout from "./src/lib/markdown/remarkLegacyCallout.ts";
 import remarkNormalizeDocumentHeadings from "./src/lib/markdown/remarkNormalizeDocumentHeadings.ts";
 import {validateDirectorySources} from './src/lib/content/validate-directories.ts';
@@ -36,6 +37,7 @@ export default defineConfig({
     shikiConfig: { themes: { light: "github-light", dark: "github-dark-default" }, defaultColor: false },
     remarkPlugins: [remarkNormalizeDocumentHeadings, remarkLegacyCallout, remarkMath, remarkDisplayMath],
     rehypePlugins: [
+      rehypeImageSize,
       [
         rehypeKatex,
         {

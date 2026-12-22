@@ -1,9 +1,11 @@
+import { loadCity } from "./load-city";
+import { calculateAbsoluteScrollProgress } from "./timeline";
 import { installAmbientAudio } from "./ambient-audio";
 import type { AmbientAudioController } from "./ambient-audio";
 import { decideObservatoryQuality } from "./quality-tier";
 import { getResolvedObservatoryTheme } from "./theme";
 import type { ObservatoryController } from "./controller";
-import { resolveRouteScene } from './route-scene';
+import { cityStops, homeChapterHref, resolveRouteScene, scenePlate } from './route-scene';
 
 const ROOT_SELECTOR = "[data-observatory-root]";
 
@@ -93,16 +95,10 @@ async function waitForFirstContentfulPaint(signal: AbortSignal): Promise<void> {
   });
 }
 
-async function waitForRendererOpportunity(signal: AbortSignal): Promise<void> {
-  await waitForFirstContentfulPaint(signal);
-  // Content gets first paint; the world needs no remote scene assets or idle timeout.
-  if (!signal.aborted) await waitForAnimationFrames(signal);
-}
-
 function syncPoster(root: HTMLElement) {
   const theme = getResolvedObservatoryTheme();
   // JS resolves explicit preferences; these sources serve OS-light no-JS pages.
-  root.querySelectorAll<HTMLSourceElement>("[data-os-light-source]").forEach(source => { source.media = "not all"; });
+
   const connection = Reflect.get(navigator, "connection") as { saveData?: boolean } | undefined;
   const prefersCompact =
     connection?.saveData === true ||
@@ -117,10 +113,11 @@ function syncPoster(root: HTMLElement) {
     const nextSource = prefersCompact ? compactSource ?? regularSource : regularSource;
     if (nextSource && image.getAttribute("src") !== nextSource) image.src = nextSource;
   }
-  for (const source of root.querySelectorAll<HTMLSourceElement>("[data-observatory-portrait-source]")) {
+  for (const source of root.querySelectorAll<HTMLSourceElement>("[data-observatory-portrait-source], [data-observatory-compact-source]")) {
     const nextSource = theme === "light" ? source.dataset.lightSource : source.dataset.darkSource;
     if (nextSource && source.getAttribute("srcset") !== nextSource) source.srcset = nextSource;
   }
+  root.querySelectorAll<HTMLSourceElement>("[data-os-light-source]").forEach(source => { source.media = "not all"; });
   root.dataset.resolvedTheme = theme;
 }
 
@@ -139,7 +136,6 @@ function syncThemeControl(root: HTMLElement) {
 
 function installChapterBridge(root: HTMLElement, signal: AbortSignal) {
   const sections = Array.from(root.querySelectorAll<HTMLElement>("[data-observatory-chapter]"));
-  const links = Array.from(root.querySelectorAll<HTMLAnchorElement>("[data-observatory-nav-link]"));
   if (sections.length === 0) return;
 
   let frameId = 0;
@@ -149,26 +145,25 @@ function installChapterBridge(root: HTMLElement, signal: AbortSignal) {
   const sync = () => {
     frameId = 0;
     if (liveControllerOwnsChapterState()) return;
-    const readingLine = window.scrollY + Math.min(window.innerHeight * 0.36, 360);
+    const tops = sections.map(section => section.getBoundingClientRect().top);
+    const readingLine = Math.min(window.innerHeight * 0.36, 360);
     let activeIndex = 0;
     for (let index = 0; index < sections.length; index += 1) {
-      const sectionTop = sections[index].getBoundingClientRect().top + window.scrollY;
-      if (sectionTop <= readingLine) activeIndex = index;
+      if (tops[index] <= readingLine) activeIndex = index;
       else break;
     }
 
     const documentHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
     if (window.scrollY + window.innerHeight >= documentHeight - 2) activeIndex = sections.length - 1;
-    const activeSection = sections[activeIndex];
-    const activeId = activeSection?.dataset.observatoryChapter;
+    // While the worker is preparing geometry, hold the nearest full caption.
+    if (root.dataset.domMotion === "active") {
+      activeIndex = Math.round(calculateAbsoluteScrollProgress(tops, 0));
+      root.dispatchEvent(new CustomEvent("observatory:direct", { detail: activeIndex }));
+    }
+    const activeId = sections[activeIndex]?.dataset.observatoryChapter;
     if (!activeId) return;
-
     root.dataset.activeChapter = activeId;
     sections.forEach((section, index) => section.classList.toggle("is-active", index === activeIndex));
-    links.forEach((link) => {
-      if (link.hash === `#${activeSection.id}`) link.setAttribute("aria-current", "location");
-      else link.removeAttribute("aria-current");
-    });
     root.dispatchEvent(new CustomEvent("observatory:chapterchange", { detail: { chapter: activeId, index: activeIndex } }));
   };
   const scheduleSync = () => {
@@ -186,6 +181,15 @@ function installChapterBridge(root: HTMLElement, signal: AbortSignal) {
 function installThemeBridge(root: HTMLElement, signal: AbortSignal): MutationObserver {
   syncPoster(root);
   syncThemeControl(root);
+
+  const lights = root.querySelector('.river-lights');
+  if (lights) {
+    const connection = Reflect.get(navigator, 'connection') as (EventTarget & { saveData?: boolean }) | undefined;
+    const syncLights = () => lights.toggleAttribute('data-drifting', !document.hidden && !connection?.saveData);
+    document.addEventListener('visibilitychange', syncLights, { signal });
+    connection?.addEventListener?.('change', syncLights, { signal });
+    syncLights();
+  }
 
   const observer = new MutationObserver(() => {
     syncPoster(root);
@@ -239,7 +243,26 @@ export async function mountObservatory() {
   if (state.mount?.root === root) return;
 
   const scene = resolveRouteScene(location.pathname, location.search);
-  if (scene) root.dataset.sceneChapter = scene;
+  if (scene) {
+    root.dataset.sceneChapter = scene;
+    const plate = root.querySelector<HTMLElement>('[data-route-landscape]');
+    if (plate && plate.dataset.routeLandscape !== scene) {
+      plate.dataset.routeLandscape = scene;
+      plate.style.setProperty('--dusk', 'url("' + scenePlate(scene, 'dark') + '")');
+      plate.style.setProperty('--dawn', 'url("' + scenePlate(scene, 'light') + '")');
+    }
+    const link = document.querySelector<HTMLAnchorElement>('[data-scene-return]');
+    if (link) {
+      link.href = homeChapterHref(location.pathname, location.search);
+      const label = link.querySelector('span');
+      if (label) label.textContent = cityStops[scene][0];
+    }
+  }
+  const brand = document.querySelector<HTMLAnchorElement>('.site-nav .observatory-brand');
+  if (brand && location.pathname !== '/') {
+    const origin = document.querySelector<HTMLElement>('[data-return-book]')?.dataset.returnBook;
+    brand.href = homeChapterHref(origin ?? location.pathname, location.search);
+  }
   const current = state.mount;
   if (current?.controller && root.querySelector('[data-observatory-canvas]') === current.controller.canvas) {
     current.abortController.abort();
@@ -279,7 +302,18 @@ export async function mountObservatory() {
 
   root.dataset.renderState = "loading";
   try {
-    await waitForRendererOpportunity(abortController.signal);
+    const connection = Reflect.get(navigator, "connection") as { saveData?: boolean } | undefined;
+    // Begin CPU preparation during the first paint. Do not request a context
+    // or parse the renderer on the main thread until the page is visible.
+    const canPrepare = "Worker" in window && "WebGL2RenderingContext" in window &&
+      !connection?.saveData && document.documentElement.dataset.motion !== 'reduced' &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const prep = new AbortController();
+    abortController.signal.addEventListener("abort", () => prep.abort(), { once: true });
+    const city = canPrepare ? loadCity(prep.signal) : undefined;
+    // A swap can abort this before the dynamic import resolves.
+    void city?.catch(() => {});
+    await waitForFirstContentfulPaint(abortController.signal);
     if (abortController.signal.aborted || state.generation !== generation || !root.isConnected || state.mount !== mounted) return;
 
     // Creating a WebGL context can itself be a long task on software-rendered or
@@ -288,6 +322,7 @@ export async function mountObservatory() {
     root.dataset.qualityTier = decision.profile.tier;
     root.dataset.renderReason = decision.reason;
     if (decision.profile.tier === "poster" || !decision.context) {
+      prep.abort();
       root.dataset.renderState = "static";
       return;
     }
@@ -302,7 +337,7 @@ export async function mountObservatory() {
       quality: decision.profile
     });
     mounted.controller = controller;
-    await controller.initialize();
+    await controller.initialize(city ?? loadCity(prep.signal));
   } catch {
     if (state.generation === generation && root.isConnected) {
       root.dataset.renderState = "failed";
@@ -332,7 +367,8 @@ export function installObservatoryBootstrap() {
     const current = runtimeState().mount;
     const nextRoot = next.querySelector<HTMLElement>(ROOT_SELECTOR);
     const connection = Reflect.get(navigator, 'connection') as { saveData?: boolean } | undefined;
-    if (nextRoot?.querySelector('[data-observatory-chapter]') && !matchMedia('(prefers-reduced-motion: reduce)').matches && !connection?.saveData) {
+    if (nextRoot?.querySelector('[data-observatory-chapter]') && current?.controller &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches && !connection?.saveData) {
       // Astro restores history scroll before after-swap. The reading layout must
       // already have its live height, otherwise later scenes are clamped away.
       nextRoot.dataset.domMotion = 'active';
@@ -343,7 +379,7 @@ export function installObservatoryBootstrap() {
     } else {
       // An initializing/failed/static renderer cannot be transferred. In particular,
       // never persist a canvas whose context teardown is about to invalidate it.
-      current?.root.querySelector('[data-observatory-visual]')?.removeAttribute('data-astro-transition-persist');
+      current?.root.querySelector('[data-observatory-canvas]')?.removeAttribute('data-astro-transition-persist');
       unmountObservatory();
     }
   });

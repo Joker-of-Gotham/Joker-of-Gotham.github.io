@@ -197,7 +197,7 @@ const normalizedCategories = (item: BlogItem) => item.categories.map((category) 
         state.year !== "all" ? params.set("year", state.year) : params.delete("year");
         params.set("sort", state.sort);
         const next = params.toString();
-        window.history.replaceState({}, "", next ? `${window.location.pathname}?${next}` : window.location.pathname);
+        window.history.replaceState(window.history.state, "", next ? `${window.location.pathname}?${next}` : window.location.pathname);
       };
 
       const apply = () => {
@@ -219,13 +219,14 @@ const normalizedCategories = (item: BlogItem) => item.categories.map((category) 
           item.hidden = !visible.has(item.dataset.slug || "");
         });
 
+        const reorder = filtered.some((item, index) => grid.children[index] !== itemBySlug.get(item.slug));
         filtered.forEach((item, index) => {
           const node = itemBySlug.get(item.slug);
           if (node) {
             const featured = keyword.length === 0 && state.sort === "latest" && index < 3;
             node.classList.toggle("journal-featured", featured);
             node.classList.toggle("journal-lead", featured && index === 0);
-            grid.appendChild(node);
+            if (reorder) grid.appendChild(node);
           }
         });
 

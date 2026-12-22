@@ -63,33 +63,48 @@ export function installReadingOutline() {
       }
       next.finished.then(() => { if (animation === next) finish(); }).catch(() => {});
     };
+    const orderedHeadings = headings.flatMap((heading, index) => heading ? [{ heading, index }] : []);
+    let painted = -1, lastHeight = -1;
     const update = () => {
       pending = 0;
-      active = 0;
-      headings.forEach((heading, index) => { if (heading && heading.getBoundingClientRect().top <= 140) active = index; });
-      const available = Math.max(80, innerHeight - parseFloat(getComputedStyle(document.documentElement).fontSize) * 12.7);
-      const base = Math.max(8, Math.min(20, available / Math.max(1, marks.length)));
-      links.forEach((link, index) => {
-        if (index === active) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-        const mark = marks[index];
-        if (mark) {
+      // Headings follow document order. Only the two around the reading
+      // line and a logarithmic search need layout reads on a scroll frame.
+      let lo = 0, hi = orderedHeadings.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (orderedHeadings[mid].heading.getBoundingClientRect().top <= 140) lo = mid + 1;
+        else hi = mid;
+      }
+      active = orderedHeadings[Math.max(0, lo - 1)]?.index ?? 0;
+      const current = headings[active]?.getBoundingClientRect().top ?? 140;
+      const next = headings[active + 1]?.getBoundingClientRect().top;
+      const range = document.documentElement.scrollHeight - innerHeight;
+      const percent = Math.round(Math.max(0, Math.min(1, scrollY / Math.max(1, range))) * 100) + '%';
+      if (painted !== active || lastHeight !== innerHeight) {
+        painted = active;
+        lastHeight = innerHeight;
+        const available = Math.max(80, innerHeight - parseFloat(getComputedStyle(document.documentElement).fontSize) * 12.7);
+        const base = Math.max(8, Math.min(20, available / Math.max(1, marks.length)));
+        let total = 0;
+        links.forEach((link, index) => {
+          if (index === active) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
+          const mark = marks[index];
+          if (!mark) return;
           mark.classList.toggle('is-active', index === active);
           const weight = .96 + .18 * Math.exp(-Math.abs(index - active) / 5);
-          mark.style.setProperty('--mark-size', `${Math.max(8, Math.min(22, base * weight))}px`);
-        }
-      });
-      const total = marks.reduce((height, mark) => height + parseFloat(mark.style.getPropertyValue('--mark-size')), 0);
-      dock.style.setProperty('--outline-rail-height', `calc(${total}px + 3.7rem)`);
+          const size = Math.max(8, Math.min(22, base * weight));
+          mark.style.setProperty('--mark-size', size + 'px');
+          total += size;
+        });
+        dock.style.setProperty('--outline-rail-height', 'calc(' + total + 'px + 3.7rem)');
+      }
       const currentMark = marks[active];
       if (currentMark && !desiredOpen) {
-        const current = headings[active]?.getBoundingClientRect().top ?? 140;
-        const next = headings[active + 1]?.getBoundingClientRect().top;
         const fraction = next === undefined ? 0 : Math.max(0, Math.min(1, (140 - current) / Math.max(1, next - current)));
         minimap.scrollTop = currentMark.offsetTop + currentMark.offsetHeight * fraction - minimap.clientHeight * .45;
       }
-      const range = document.documentElement.scrollHeight - innerHeight;
-      progress.textContent = `${Math.round(Math.min(1, scrollY / Math.max(1, range)) * 100)}%`;
+      if (progress.textContent !== percent) progress.textContent = percent;
     };
     const schedule = () => { if (!pending) pending = requestAnimationFrame(update); };
     window.addEventListener('scroll', schedule, { passive: true, signal: abort.signal });

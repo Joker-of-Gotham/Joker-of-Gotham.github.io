@@ -271,3 +271,9 @@ This arithmetic check does not validate translucent glass, gradients, imagery, f
 4. Are all new assets/dependencies recorded in `docs/asset-provenance.md`?
 5. Were `DESIGN.md`, `MASTER.md`, this registry, and CSS kept consistent?
 6. Were only actually executed checks reported?
+
+## Canal city
+
+The home and archive scenery share foreground and background roles. `--font-city-title` sets the typeface for the signature and article titles. `--city-title-size` sizes the signature, and `--city-control-size` sets the hit area for the home link. `--city-transition` follows the slow motion token.
+
+Section plates use `--dusk` and `--dawn` from the selected stop. Reading layouts share `--text-base` and `--leading-body` across the blog and research pages. During a navigation, `--pass-x`, `--pass-y` and `--pass-zoom` depend on the direction of travel. The page title, selected cover and persistent navigation have independent transition names. Reduced motion disables these animations.

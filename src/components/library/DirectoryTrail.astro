@@ -1,12 +1,25 @@
 ---
 import {getDirectories,type DirectorySection} from '@/lib/content/directory-queries';
-import {ancestors,parentPath} from '@/lib/content/directories';
-import {sectionLabels} from '@/lib/content/library';
+import { ancestors, isBook, parentPath } from '@/lib/content/directories';
+import { bookHref, sectionLabels } from '@/lib/content/library';
 import ContentNavigation from '@/components/ui/ContentNavigation.astro';
-interface Props {section:DirectorySection; id?:string; path?:string;}
-const {section,id,path = parentPath(id ?? '')}=Astro.props;
-const dirs=await getDirectories(section);
-const items=ancestors(path).map(p=>dirs.find(d=>d.path===p)).filter(d=>Boolean(d)).map(d=>({label:d!.path ? d!.title : sectionLabels[section],href:d!.href}));
-if (!items.length) items.push({label:sectionLabels[section],href:`/${section}/`});
+interface Props { section: DirectorySection; id?: string; path?: string; book?: string }
+const { section, id, path = parentPath(id ?? ''), book } = Astro.props;
+const dirs = await getDirectories(section);
+const lineage = ancestors(path).flatMap(p => dirs.filter(d => d.path === p));
+const shelf = { label: sectionLabels[section], href: `/${section}/` };
+const inBook = [...lineage].reverse().find(d => d.intro && isBook(d.intro));
+const bookTitle = inBook?.title ?? book;
+// A file's folder need not be a useful destination for the reader.
+const back = section === 'blog' || section === 'musings'
+  ? { label: `返回${shelf.label}列表`, href: shelf.href }
+  : section === 'reading' && (id || !inBook)
+    ? bookTitle
+      ? { label: `返回《${bookTitle}》`, href: bookHref(bookTitle) }
+      : { label: '返回书架', href: '/reading/' }
+    : undefined;
+const items = lineage.filter(d => !back || (id && section === 'blog' && d.path === path && d.intro?.body?.trim()))
+  .map(d => d.path ? { label: d.title, href: d.href } : shelf);
+if (!back && !items.length) items.push(shelf);
 ---
-<ContentNavigation items={items} />
+<ContentNavigation items={items} back={back} />

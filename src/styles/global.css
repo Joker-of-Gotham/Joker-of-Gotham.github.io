@@ -2532,6 +2532,9 @@ pre.astro-code > code {
   backdrop-filter: var(--glass-blur-thick);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
+}
+
+.command-root:not([hidden]) .command-panel {
   animation: fade-in-scale var(--motion-duration-normal) var(--motion-ease-out) both;
 }
 

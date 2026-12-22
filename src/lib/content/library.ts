@@ -57,7 +57,9 @@ export async function getLibrary() {
   const names = [...new Set([...bookEntries.map(e => cleanBook(e.data.title)), ...entries.flatMap(e => e.books)])].filter(name => !excluded.has(name));
   const books = names.map(title => {
     const entry = bookEntries.find(e => cleanBook(e.data.title) === title);
-    const articles = entries.filter(e => e.books.includes(title));
+    // The shelf and the previous/next links must agree on the reading order.
+    const articles = entries.filter(e => e.books.includes(title))
+      .sort((a,b) => a.order - b.order || b.date.getTime() - a.date.getTime());
     const latest = Math.max(entry?.data.date?.getTime() ?? 0, ...articles.map(e => e.updated.getTime()));
     return { title, entry, articles, latest, author: entry?.data.author ?? "", categories: entry?.data.categories ?? [], status: entry?.data.status, summary: entry?.data.summary ?? "", cover: entry?.data.cover, recommended: entry?.data.recommended ?? false };
   }).sort((a, b) => b.latest - a.latest || a.title.localeCompare(b.title, "zh-CN"));

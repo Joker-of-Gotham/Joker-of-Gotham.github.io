@@ -1,0 +1,34 @@
+---
+import ResponsiveCover from '@/components/media/ResponsiveCover.astro';
+
+interface Props {
+  title: string;
+  headingId?: string;
+  category: string;
+  date: Date;
+  minutes: number;
+  cover?: string;
+}
+const { title, category, date, minutes, cover } = Astro.props;
+const published = date.toLocaleDateString('zh-CN', { dateStyle: 'long', timeZone: 'Asia/Shanghai' });
+---
+<header class="archive-document-header">
+  <div class="article-heading">
+    <div class="article-byline">
+      <span>{category}</span><i aria-hidden="true"></i>
+      <time datetime={date.toISOString()}>{published}</time>
+    </div>
+    <h1 id={Astro.props.headingId}>{title}</h1>
+    <div class="article-reading-meta">
+      <span>{minutes} 分钟阅读</span>
+      <a href="#article-body" data-pagefind-ignore>跳至正文 <span aria-hidden="true">↓</span></a>
+    </div>
+  </div>
+  {cover && (
+    <figure class="archive-document-cover archive-document-cover--image">
+      <ResponsiveCover src={cover} alt={title} loading="eager" fetchpriority="high"
+        sizes="(max-width: 960px) 94vw, (max-width: 1440px) 74vw, 1024px" />
+    </figure>
+  )}
+  <slot />
+</header>

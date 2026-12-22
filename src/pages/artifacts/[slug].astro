@@ -1,11 +1,12 @@
 ﻿---
 import ContentNavigation from '@/components/ui/ContentNavigation.astro';
+import ArticleNeighbors from '@/components/reading/ArticleNeighbors.astro';
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import Card from "@/components/ui/Card.astro";
 import Comments from "@/components/ui/Comments.astro";
-import ResponsiveCover from "@/components/media/ResponsiveCover.astro";
+import ArticleHeader from "@/components/reading/ArticleHeader.astro";
 import type { CollectionEntry } from "astro:content";
-import { getArtifacts, getRoadmapNodes, getPublishedBlogPosts, normalizeSlug, formatDate } from "@/lib/content/queries";
+import { getArtifacts, getRoadmapNodes, getPublishedBlogPosts, normalizeSlug, formatDate, readingTimeFromBody } from "@/lib/content/queries";
 import "@/styles/archive.css";
 
 export async function getStaticPaths() {
@@ -16,7 +17,7 @@ export async function getStaticPaths() {
 const { entry } = Astro.props as { entry: CollectionEntry<"artifacts"> };
 const { Content } = await entry.render();
 
-const [nodes, posts] = await Promise.all([getRoadmapNodes(), getPublishedBlogPosts()]);
+const [nodes, posts, artifacts] = await Promise.all([getRoadmapNodes(), getPublishedBlogPosts(), getArtifacts()]);
 const currentSlug = normalizeSlug(entry);
 
 const relatedNodes = nodes.filter((node) => {
@@ -90,49 +91,16 @@ const normalizedLinks: Array<{ label: string; url: string; isInternal: boolean }
 >
   <article class="archive-page archive-document archive-document--artifact">
     <ContentNavigation items={[{label:"作品",href:"/artifacts/"}]} />
-    <header class="archive-document-header">
-      {entry.data.cover ? (
-        <div class="archive-document-cover archive-document-cover--image full-bleed">
-          <ResponsiveCover
-            src={entry.data.cover}
-            alt={entry.data.title}
-            loading="eager"
-            fetchpriority="high"
-            sizes="(max-width: 960px) 100vw, 1440px"
-          />
-          <div class="archive-document-cover-scrim" aria-hidden="true" />
-          <div class="archive-document-cover-copy">
-            <p class="archive-kicker"><span aria-hidden="true">B / ARTIFACT</span> Materialized signal</p>
-            <h1>{entry.data.title}</h1>
-            <dl class="archive-signal-meta" aria-label="Artifact metadata">
-              <div><dt>Format</dt><dd>{entry.data.type.toUpperCase()}</dd></div>
-              <div><dt>Released</dt><dd><time datetime={entry.data.date.toISOString()}>{formatDate(entry.data.date)}</time></dd></div>
-              {entry.data.venue && <div><dt>Venue</dt><dd>{entry.data.venue}</dd></div>}
-            </dl>
-          </div>
-        </div>
-      ) : (
-        <div class="archive-document-cover archive-document-cover--placeholder archive-document-cover--artifact full-bleed">
-          <div class="archive-document-cover-copy">
-            <p class="archive-kicker"><span aria-hidden="true">B / ARTIFACT</span> Materialized signal</p>
-            <h1>{entry.data.title}</h1>
-            <dl class="archive-signal-meta" aria-label="Artifact metadata">
-              <div><dt>Format</dt><dd>{entry.data.type.toUpperCase()}</dd></div>
-              <div><dt>Released</dt><dd><time datetime={entry.data.date.toISOString()}>{formatDate(entry.data.date)}</time></dd></div>
-              {entry.data.venue && <div><dt>Venue</dt><dd>{entry.data.venue}</dd></div>}
-            </dl>
-          </div>
-        </div>
-      )}
-
+    <ArticleHeader title={entry.data.title} category={entry.data.type.toUpperCase()} date={entry.data.date}
+      minutes={readingTimeFromBody(entry.body)} cover={entry.data.cover}>
       <div class="archive-document-deck">
+        {entry.data.venue && <p class="folio-meta">{entry.data.venue}</p>}
         <p>{entry.data.summary}</p>
         <div class="archive-document-tags" aria-label="Artifact tags">
-          <span class="archive-document-tags-label">Signal taxonomy</span>
           {entry.data.tags.map((tag: string) => <span class="tag-chip">{tag}</span>)}
         </div>
       </div>
-    </header>
+    </ArticleHeader>
 
     {normalizedLinks.length > 0 && (
       <nav class="archive-link-console" aria-labelledby="artifact-links-title">
@@ -155,7 +123,7 @@ const normalizedLinks: Array<{ label: string; url: string; isInternal: boolean }
       </nav>
     )}
 
-    <div class="archive-reading-shell">
+    <div class="archive-reading-shell" id="article-body" tabindex="-1">
       <div class="archive-reading-marker" aria-hidden="true">
         <span>OBSERVATION OBJECT</span>
         <span>{currentSlug}</span>
@@ -165,6 +133,8 @@ const normalizedLinks: Array<{ label: string; url: string; isInternal: boolean }
       </div>
     </div>
 
+    <ArticleNeighbors label="项" current={`/artifacts/${currentSlug}/`}
+      items={artifacts.map(item => ({ title: item.data.title, href: `/artifacts/${normalizeSlug(item)}/` }))} />
     <footer class="archive-document-footer">
       <section class="archive-related-section" aria-labelledby="artifact-related-roadmap-title" data-animate>
         <div class="archive-section-heading archive-section-heading--compact">

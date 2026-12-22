@@ -10,6 +10,6 @@ interface Props {
 const { headings = [], class: className, outline = true } = Astro.props;
 ---
 {outline && <ReadingOutline headings={headings} />}
-<div class="archive-reading-shell article-reading">
+<div class="archive-reading-shell article-reading" id={outline ? "article-body" : undefined} tabindex={outline ? -1 : undefined}>
   <div class:list={['article-content content archive-prose', className]}><slot /></div>
 </div>

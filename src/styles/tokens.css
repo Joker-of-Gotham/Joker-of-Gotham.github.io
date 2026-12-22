@@ -56,8 +56,8 @@
   --primitive-alpha-black-52: oklch(0 0 0 / 0.52);
 
   /* Typography primitives: one display stack, one body stack, one mono stack */
-  --primitive-font-display: "Space Grotesk", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", serif;
-  --primitive-font-body: "Inter", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --primitive-font-display: "Space Grotesk", "Avenir Next", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --primitive-font-body: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --primitive-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --primitive-font-weight-regular: 400;
   --primitive-font-weight-medium: 500;
@@ -196,6 +196,10 @@
   --scene-avatar-shoe-color: var(--primitive-color-ink-900);
 
   --font-display: var(--primitive-font-display);
+  --font-city-title: "Baskerville", "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
+  --city-title-size: clamp(2.85rem, min(7.2vw, 10vh), 6.8rem);
+  --city-control-size: 2.75rem;
+  --city-transition: var(--motion-duration-slow) var(--motion-ease-standard);
   --font-sans: var(--primitive-font-body);
   --font-mono: var(--primitive-font-mono);
   --text-xs: var(--primitive-type-xs);

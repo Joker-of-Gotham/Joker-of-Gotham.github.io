@@ -1,0 +1,46 @@
+---
+interface Props {
+  items: {title:string; href:string}[];
+  current: string;
+  label?: string;
+}
+const {items, current, label = '篇'} = Astro.props;
+const index = items.findIndex(item => item.href === current);
+const previous = items[index - 1];
+const next = items[index + 1];
+---
+{index >= 0 && (previous || next) &&
+  <nav class="article-neighbors" aria-label="相邻内容" data-pagefind-ignore>
+    {previous && <a rel="prev" href={previous.href}>
+      <small><span aria-hidden="true">←</span> 上一{label}</small>
+      <strong>{previous.title}</strong>
+    </a>}
+    {next && <a rel="next" href={next.href}>
+      <small>下一{label} <span aria-hidden="true">→</span></small>
+      <strong>{next.title}</strong>
+    </a>}
+  </nav>
+}
+<style>
+  .article-neighbors {
+    width: min(100%,60rem); margin: 1.75rem auto 0;
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(1rem,4vw,4rem);
+    border-block: 1px solid var(--color-border-strong);
+  }
+  .article-neighbors a {
+    display: grid; align-content: start; gap: .7rem; padding: 1.6rem 0;
+    color: var(--color-foreground); text-decoration: none;
+  }
+  .article-neighbors [rel=next] { grid-column: 2; text-align: end; }
+  .article-neighbors small { color: var(--color-metal); font-size: .84rem; letter-spacing: .12em; }
+  .article-neighbors strong { font-size: clamp(1.03rem,1.6vw,1.3rem); line-height: 1.55; font-weight: 500; overflow-wrap: anywhere; }
+  .article-neighbors span { display: inline-block; transition: transform .25s ease; }
+  a:hover strong, a:focus-visible strong { color: var(--color-primary); }
+  a[rel=prev]:hover span { transform: translateX(-5px); }
+  a[rel=next]:hover span { transform: translateX(5px); }
+  @media(max-width: 620px) {
+    .article-neighbors { grid-template-columns: 1fr; gap: 0; }
+    .article-neighbors [rel=next] { grid-column: 1; }
+    .article-neighbors a + a { border-top: 1px solid var(--color-border); }
+  }
+</style>

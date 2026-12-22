@@ -187,6 +187,10 @@ export function calculateAbsoluteScrollProgress(sectionCenters: readonly number[
     const end = sectionCenters[index + 1];
     if (viewportCenter <= end) {
       const distance = Math.max(1, end - start);
+      // A 130svh section may start between addressable scroll pixels. Resolve
+      // that rounding error at the stop, keeping the rest of the path linear.
+      if (distance > 2 && viewportCenter - start <= .5) return index;
+      if (distance > 2 && end - viewportCenter <= .5) return index + 1;
       return index + clamp01((viewportCenter - start) / distance);
     }
   }

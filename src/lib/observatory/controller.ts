@@ -1,10 +1,11 @@
 import * as THREE from "three";
-import type { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import type { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { calculateObservatoryAspectFraming, sampleObservatoryCameraRoute } from "./camera-director";
+import { CanalLens } from "./canal-lens";
+import { advanceCamera, calculateObservatoryAspectFraming, canalDrift, sampleObservatoryCameraRoute } from "./camera-director";
+import { readingProgress } from "./composition";
 import { createThreeObservatoryPalette, readObservatoryPalette } from "./palette";
 import type { ThreeObservatoryPalette } from "./palette";
-import { createTsukuyomiWorld, TSUKUYOMI_LANDMARKS } from "./tsukuyomi-world";
+import type { CityData } from "./city-blueprint";
+import { assembleCity, TSUKUYOMI_LANDMARKS } from "./tsukuyomi-world";
 import type { ProceduralObservatoryWorld } from "./procedural-world";
 import { getLowerQualityProfile } from "./quality-tier";
 import {
@@ -33,7 +34,7 @@ import type {
 const PERFORMANCE_WARMUP_MS = 900;
 const PERFORMANCE_SAMPLE_WINDOW_MS = 2_200;
 const PERFORMANCE_MIN_SAMPLES = 18;
-const RESIZE_SETTLE_MS = 420;
+const RESIZE_SETTLE_MS = 110;
 const QUALITY_SCROLL_SETTLE_MS = 240;
 const DIAGNOSTIC_INTERVAL_MS = 1_000;
 const DIAGNOSTIC_SAMPLE_LIMIT = 120;
@@ -88,6 +89,10 @@ export class ObservatoryController {
   private readonly cameraLookAt = new THREE.Vector3();
   private readonly cameraTarget = new THREE.Vector3();
   private readonly pointer = new THREE.Vector2();
+  private readonly pointerTarget = new THREE.Vector2();
+  private motion = { position: 0, velocity: 0 };
+  private lastComposition = NaN;
+  private worldTime = 0;
   private readonly canvasBounds = { left: 0, top: 0, width: 1, height: 1 };
   private readonly frameSamples: number[] = [];
   private readonly diagnosticFrameSamples: number[] = [];
@@ -95,8 +100,7 @@ export class ObservatoryController {
   private readonly resizeState: RendererResizeState = createRendererResizeState();
 
   private renderer: THREE.WebGLRenderer | null = null;
-  private composer: EffectComposer | null = null;
-  private bloomPass: UnrealBloomPass | null = null;
+  private lens: CanalLens | null = null;
   private world: ProceduralObservatoryWorld | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private rootIntersectionObserver: IntersectionObserver | null = null;
@@ -107,7 +111,6 @@ export class ObservatoryController {
   private paletteDirty = false;
   private timelineState: ObservatoryTimelineState = interpolateObservatoryTimeline(0);
   private sectionCenters: number[] = [];
-  private sectionStarts: number[] = [];
   private sections: HTMLElement[] = [];
   private quality: ObservatoryQualityProfile;
   private frameHandle = 0;
@@ -124,7 +127,6 @@ export class ObservatoryController {
   private lastDiagnosticAt = 0;
   private activeChapterIndex = -1;
   private contextRestoreAttempts = 0;
-  private postProcessingGeneration = 0;
   private initialized = false;
   private disposed = false;
   private paused = false;
@@ -146,7 +148,7 @@ export class ObservatoryController {
     this.quality = { ...options.quality };
     if (this.fixedProgress !== undefined) {
       this.timelineState = interpolateObservatoryTimeline(this.fixedProgress);
-      this.directorProgress = this.fixedProgress;
+      this.motion.position = this.fixedProgress;
     }
   }
 
@@ -163,9 +165,10 @@ export class ObservatoryController {
     }
     this.root = root;
     this.sections = [...root.querySelectorAll<HTMLElement>('[data-observatory-chapter]')];
+    root.dataset.retained = 'true';
     this.activeChapterIndex = -1;
-    this.exactScrollY = window.scrollY;
-    this.pointer.set(0, 0);
+    this.pointerTarget.set(0, 0);
+    this.lastComposition = NaN;
     this.pendingPointerSample = null;
     this.resizeObserver?.disconnect();
     this.resizeObserver?.observe(root);
@@ -178,17 +181,21 @@ export class ObservatoryController {
       this.pause();
       return;
     }
+    this.exactScrollY = this.sections.length ? window.scrollY : 0;
     this.rootIntersectionObserver?.observe(root);
     this.rootVisible = true;
-    this.updateLayout();
+    if (this.sections.length) this.updateLayout();
     this.updateScrollState();
-    // Returning to home restores the history position without flying through every scene.
-    this.directorProgress = this.timelineState.absoluteProgress;
+    // Adjacent index pages continue the same shot. History and distant jumps
+    // use the browser dissolve, with no fly-through of unrelated chapters.
+    const distance = Math.abs(this.motion.position - this.timelineState.absoluteProgress);
+    this.snapCameraOnNextFrame = !!previous.dataset.sceneDormant || distance > 1.15 || distance < .0001;
+    this.synchronizeTheme(false);
     this.scheduleResize();
     this.resume();
   }
 
-  async initialize(): Promise<void> {
+  async initialize(city: Promise<CityData>): Promise<void> {
     if (this.initialized || this.disposed) return;
     this.setRenderState("loading");
 
@@ -221,7 +228,8 @@ export class ObservatoryController {
       this.camera.lookAt(this.cameraLookAt);
 
       this.scene.fog = new THREE.FogExp2(palette.fog, this.timelineState.fogDensity * this.fogDensityScale);
-      this.world = createTsukuyomiWorld(this.quality, palette);
+      const world = assembleCity(this.quality, palette, city);
+      this.world = world;
       this.scene.add(this.world.group, ...this.world.lights);
       this.root.dataset.worldVersion = String(this.world.group.userData.worldVersion ?? "unknown");
       this.root.dataset.sceneGeneration = "1";
@@ -231,16 +239,34 @@ export class ObservatoryController {
       this.root.dataset.sceneId = String(this.world.group.userData.sceneId ?? this.world.group.name ?? "unknown");
 
       this.sections = Array.from(this.root.querySelectorAll<HTMLElement>("[data-observatory-chapter]"));
+      if (this.sections.length && this.root.dataset.domMotion !== "active") {
+        // Preserve a directly loaded chapter when switching from the in-flow poster to fixed frames.
+        const anchor = this.sections.find(section => "#" + section.id === location.hash);
+        const atAnchor = anchor && Math.abs(anchor.getBoundingClientRect().top) < 2;
+        this.root.dataset.domMotion = "active";
+        if (atAnchor) anchor.scrollIntoView({ behavior: "instant", block: "start" });
+      }
       this.exactScrollY = window.scrollY;
       this.installListeners();
       this.updateLayout();
       this.shouldMeasureCurrentLayout();
       this.resize();
-      void this.configurePostProcessing();
-      this.applyTimelineState(1);
-      await this.renderer.compileAsync(this.scene, this.camera);
+
+      this.updateScrollState();
+      this.applyTimelineState(0, true);
+      // Without the grading pass, the water reflection and canvas have
+      // different output spaces. Prepare both before the first visible frame.
+      if (this.lens) {
+        await Promise.all([world.ready, this.lens.compile(this.renderer, this.scene, this.camera)]);
+      } else {
+        this.renderer.setRenderTarget(world.reflectionTarget);
+        const reflection = this.renderer.compileAsync(this.scene, this.camera);
+        this.renderer.setRenderTarget(null);
+        await Promise.all([world.ready, reflection, this.renderer.compileAsync(this.scene, this.camera)]);
+      }
       if (this.disposed) return;
       this.initialized = true;
+      this.snapCameraOnNextFrame = true;
       this.synchronizeRuntimeActivity();
     } catch (error) {
       // Initialization may already have installed observers or started async
@@ -252,13 +278,11 @@ export class ObservatoryController {
   }
 
   private releaseGpuResources(forceContextLoss: boolean) {
-    this.postProcessingGeneration += 1;
     this.world?.dispose();
     this.world = null;
     this.scene.clear();
-    this.composer?.dispose();
-    this.composer = null;
-    this.bloomPass = null;
+    this.lens?.dispose();
+    this.lens = null;
     if (!this.renderer) return;
     this.renderer.renderLists.dispose();
     this.renderer.dispose();
@@ -269,9 +293,11 @@ export class ObservatoryController {
   private installListeners() {
     const signal = this.abortController.signal;
     window.addEventListener("scroll", () => {
+      if (this.fixedProgress !== undefined || this.root.dataset.sceneDormant) return;
       this.exactScrollY = window.scrollY;
       this.lastScrollEventAt = performance.now();
       this.scrollDirty = true;
+      this.requestFrame();
     }, { passive: true, signal });
     window.addEventListener("resize", () => this.scheduleResize(), { passive: true, signal });
 
@@ -293,7 +319,7 @@ export class ObservatoryController {
     if (this.quality.pointerInteraction) {
       window.addEventListener("pointermove", (event) => this.handlePointerMove(event), { passive: true, signal });
       document.addEventListener("pointerleave", () => {
-        this.pointer.set(0, 0);
+        this.pointerTarget.set(0, 0);
         this.pendingPointerSample = null;
       }, { signal });
     }
@@ -346,6 +372,7 @@ export class ObservatoryController {
         // Theme changes are rare, discrete events. Applying the completed palette
         // once avoids recolouring and uploading the terrain vertex buffer every RAF.
         this.paletteDirty = true;
+        this.requestFrame();
       }
     } catch {
       // Existing live colors remain valid if a transient theme token cannot be resolved.
@@ -355,7 +382,6 @@ export class ObservatoryController {
   private updateLayout() {
     const scrollTop = this.exactScrollY;
     const bounds = this.sections.map((section) => section.getBoundingClientRect());
-    this.sectionStarts = bounds.map((sectionBounds) => sectionBounds.top + scrollTop);
     this.sectionCenters = bounds.map((sectionBounds) => {
       return sectionBounds.top + scrollTop + window.innerHeight * 0.5;
     });
@@ -384,6 +410,7 @@ export class ObservatoryController {
         if (this.disposed) return;
         if (this.shouldMeasureCurrentLayout()) this.updateLayout();
         this.resize();
+        this.requestFrame();
       });
     }, RESIZE_SETTLE_MS);
   }
@@ -411,19 +438,6 @@ export class ObservatoryController {
     const viewportCenter = scrollY + window.innerHeight * 0.5;
     const progress = calculateAbsoluteScrollProgress(this.sectionCenters, viewportCenter);
     this.timelineState = interpolateObservatoryTimeline(progress);
-    // Navigation follows a stable reading line rather than a section midpoint.
-    // This makes an anchored, content-heavy chapter active as soon as its title
-    // clears the fixed header, while the camera may continue interpolating on
-    // the smoother centre-to-centre route.
-    const readingLine = scrollY + Math.min(window.innerHeight * 0.36, 360);
-    let activeIndex = 0;
-    for (let index = 0; index < this.sectionStarts.length; index += 1) {
-      if (this.sectionStarts[index] <= readingLine) activeIndex = index;
-      else break;
-    }
-    const documentHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-    if (scrollY + window.innerHeight >= documentHeight - 2) activeIndex = this.sections.length - 1;
-    this.setActiveChapter(activeIndex);
     this.scrollDirty = false;
     this.updateDebugState();
   }
@@ -437,11 +451,6 @@ export class ObservatoryController {
     if (!activeId) return;
     this.root.dataset.activeChapter = activeId;
     this.sections.forEach((section, sectionIndex) => section.classList.toggle("is-active", sectionIndex === bounded));
-    this.root.querySelectorAll<HTMLAnchorElement>("[data-observatory-nav-link]").forEach((link) => {
-      const isActive = link.hash === `#${activeSection.id}`;
-      if (isActive) link.setAttribute("aria-current", "location");
-      else link.removeAttribute("aria-current");
-    });
     this.root.dispatchEvent(new CustomEvent("observatory:chapterchange", { detail: { chapter: activeId, index: bounded } }));
   }
 
@@ -458,6 +467,11 @@ export class ObservatoryController {
     });
   }
 
+  private get pixelRatioLimit() {
+    const budget = this.quality.tier === "enhanced" ? 5_300_000 : this.quality.tier === "standard" ? 3_200_000 : 1_900_000;
+    return Math.min(this.quality.pixelRatioCap, Math.sqrt(budget / Math.max(1, this.canvas.clientWidth * this.canvas.clientHeight)));
+  }
+
   private resize() {
     if (!this.renderer || this.disposed || this.root.dataset.sceneDormant) return;
     const viewport = resolveRendererViewport({
@@ -465,8 +479,9 @@ export class ObservatoryController {
       canvasHeight: this.canvas.clientHeight,
       windowWidth: window.innerWidth,
       windowHeight: window.innerHeight,
-      devicePixelRatio: window.devicePixelRatio,
-      pixelRatioCap: this.quality.pixelRatioCap
+      // Supersample the fine lattice and sloping roof silhouettes even on a 1× display.
+      devicePixelRatio: Math.max(window.devicePixelRatio, this.quality.tier === "enhanced" ? 1.5 : this.quality.tier === "standard" ? 1.25 : 1),
+      pixelRatioCap: this.pixelRatioLimit
     });
     if (!shouldResizeRenderer(this.resizeState, viewport)) {
       this.updateCanvasBounds();
@@ -474,10 +489,9 @@ export class ObservatoryController {
     }
     this.renderer.setPixelRatio(viewport.pixelRatio);
     this.renderer.setSize(viewport.width, viewport.height, false);
-    this.composer?.setPixelRatio(viewport.pixelRatio);
-    this.composer?.setSize(viewport.width, viewport.height);
-    if (this.bloomPass) {
-      this.bloomPass.resolution.set(viewport.width * viewport.pixelRatio, viewport.height * viewport.pixelRatio);
+    if (this.quality.postProcessing && this.context.getExtension("EXT_color_buffer_float")) {
+      this.lens ??= new CanalLens();
+      this.lens.resize(this.canvas.width, this.canvas.height);
     }
     this.camera.aspect = viewport.width / viewport.height;
     this.camera.updateProjectionMatrix();
@@ -485,53 +499,20 @@ export class ObservatoryController {
     this.updateCanvasBounds();
   }
 
-  private async configurePostProcessing() {
-    if (!this.renderer || !this.world) return;
-    if (this.composer) {
-      if (this.bloomPass) this.bloomPass.enabled = this.quality.postProcessing;
-      return;
+  private applyTimelineState(deltaSeconds: number, snap: boolean) {
+    const destination = this.timelineState.absoluteProgress;
+    this.motion = snap ? { position: destination, velocity: 0 } : advanceCamera(this.motion, destination, deltaSeconds);
+    const progress = this.motion.position;
+    const state = interpolateObservatoryTimeline(progress);
+    this.setDebugValue("cameraProgress", progress.toFixed(5));
+    if (this.sections.length) {
+      const caption = readingProgress(progress, this.motion.velocity, snap ? NaN : this.lastComposition, deltaSeconds);
+      if (caption !== this.lastComposition) {
+        this.lastComposition = caption;
+        this.setActiveChapter(Math.round(caption));
+        this.root.dispatchEvent(new CustomEvent("observatory:direct", { detail: caption }));
+      }
     }
-    const generation = ++this.postProcessingGeneration;
-    if (!this.quality.postProcessing) return;
-    const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
-      import("three/addons/postprocessing/EffectComposer.js"),
-      import("three/addons/postprocessing/RenderPass.js"),
-      import("three/addons/postprocessing/UnrealBloomPass.js"),
-      import("three/addons/postprocessing/OutputPass.js")
-    ]);
-    if (generation !== this.postProcessingGeneration || !this.renderer || !this.world || this.disposed) return;
-
-    const viewport = resolveRendererViewport({
-      canvasWidth: this.canvas.clientWidth,
-      canvasHeight: this.canvas.clientHeight,
-      windowWidth: window.innerWidth,
-      windowHeight: window.innerHeight,
-      devicePixelRatio: window.devicePixelRatio,
-      pixelRatioCap: this.quality.pixelRatioCap
-    });
-    const composer = new EffectComposer(this.renderer);
-    composer.setPixelRatio(viewport.pixelRatio);
-    composer.setSize(viewport.width, viewport.height);
-    composer.addPass(new RenderPass(this.scene, this.camera));
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(viewport.width * viewport.pixelRatio, viewport.height * viewport.pixelRatio),
-      0.48,
-      0.36,
-      0.78
-    );
-    composer.addPass(bloomPass);
-    composer.addPass(new OutputPass());
-    this.composer = composer;
-    this.bloomPass = bloomPass;
-    this.resize();
-  }
-
-  private directorProgress = 0;
-  private applyTimelineState(deltaSeconds: number) {
-    this.directorProgress = damp(this.directorProgress, this.timelineState.absoluteProgress, 4.2, deltaSeconds);
-    this.setDebugValue('cameraProgress', this.directorProgress.toFixed(5));
-    const state = interpolateObservatoryTimeline(this.directorProgress);
-    this.root.dispatchEvent(new CustomEvent("observatory:direct", { detail: this.directorProgress }));
     const route = sampleObservatoryCameraRoute(state.routeProgress);
     const framing = calculateObservatoryAspectFraming(this.camera.aspect);
     const portrait = THREE.MathUtils.clamp((1.05 - this.camera.aspect) / .6, 0, 1);
@@ -540,15 +521,16 @@ export class ObservatoryController {
     const blend = state.absoluteProgress - stationIndex;
     const landmarkX = THREE.MathUtils.lerp(TSUKUYOMI_LANDMARKS[stationIndex][0], TSUKUYOMI_LANDMARKS[nextStation][0], blend);
     const parallax = this.quality.pointerInteraction && this.fixedProgress === undefined ? 0.75 : 0;
+    const drift = canalDrift(this.sections.length ? this.worldTime : 0, this.motion.velocity, portrait);
     this.cameraTarget.set(
-      route.position[0] + this.pointer.x * parallax,
-      route.position[1] + this.pointer.y * parallax * 0.42,
-      route.position[2]
+      route.position[0] + this.pointer.x * parallax + drift.x,
+      route.position[1] + this.pointer.y * parallax * 0.42 + drift.y,
+      route.position[2] + drift.z
     );
     this.camera.position.copy(this.cameraTarget);
     const lookTarget = [
-      THREE.MathUtils.lerp(route.lookAt[0], landmarkX, portrait * .08) + this.pointer.x * parallax * 0.68,
-      route.lookAt[1] + this.pointer.y * parallax * 0.32,
+      THREE.MathUtils.lerp(route.lookAt[0], landmarkX, portrait * .19) + this.pointer.x * parallax * 0.68 + drift.x * .34,
+      route.lookAt[1] + this.pointer.y * parallax * 0.32 + drift.y * .44,
       route.lookAt[2]
     ] as const;
     this.cameraLookAt.set(...lookTarget);
@@ -556,19 +538,23 @@ export class ObservatoryController {
     const pageZoom = THREE.MathUtils.clamp(window.devicePixelRatio / this.initialPixelRatio, .5, 3);
     const baseFov = state.fieldOfView + framing.verticalOffset * 5 + portrait * 19;
     const zoomFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(baseFov) / 2) / pageZoom));
-    const nextFov = damp(this.camera.fov, zoomFov, 3.2, deltaSeconds);
+    const nextFov = snap ? zoomFov : damp(this.camera.fov, zoomFov, 9, deltaSeconds);
     this.camera.fov = nextFov;
     if (shouldUpdateProjection(this.lastProjectedFieldOfView, nextFov)) {
       this.camera.updateProjectionMatrix();
       this.lastProjectedFieldOfView = nextFov;
     }
     this.camera.lookAt(this.cameraLookAt);
-    this.camera.rotateZ(state.cameraRoll + this.pointer.x * 0.004);
+    this.camera.rotateZ(state.cameraRoll + this.pointer.x * parallax * .005 + drift.roll);
 
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.density = damp(this.scene.fog.density, state.fogDensity * this.fogDensityScale, 3.5, deltaSeconds);
     }
+    return state;
+  }
 
+  private requestFrame() {
+    if (this.initialized && !this.paused && !this.disposed && !this.frameHandle) this.startLoop();
   }
 
   private applyPendingPalette() {
@@ -586,7 +572,11 @@ export class ObservatoryController {
 
   private renderFrame(timestamp: number) {
     if (!this.renderer || !this.world || this.disposed || this.paused) return;
-    const minimumFrameDuration = 1_000 / this.quality.frameRateCap;
+    // Once a section shot settles only the water and ambience keep moving.
+    // Do not count intentional pacing as missed frames for quality selection.
+    const settled = this.fixedProgress !== undefined && !this.snapCameraOnNextFrame &&
+      this.motion.position === this.timelineState.absoluteProgress && !this.scrollDirty;
+    const minimumFrameDuration = 1_000 / (settled ? 30 : this.quality.frameRateCap);
     if (timestamp - this.previousRenderTimestamp < minimumFrameDuration - 1) {
       this.frameHandle = window.requestAnimationFrame((next) => this.renderFrame(next));
       return;
@@ -599,18 +589,19 @@ export class ObservatoryController {
     const pointerSample = consumePendingPointerSample(this.pendingPointerSample);
     this.pendingPointerSample = null;
     if (pointerSample && this.quality.pointerInteraction) {
-      this.pointer.set(pointerSample.x * 0.5, pointerSample.y * 0.5);
+      this.pointerTarget.set(pointerSample.x * 0.5, pointerSample.y * 0.5);
     }
+    this.pointer.lerp(this.pointerTarget, 1 - Math.exp(-6 * deltaSeconds));
     if (this.scrollDirty) this.updateScrollState();
     this.applyPendingQuality(timestamp, false);
-    this.applyTimelineState(this.snapCameraOnNextFrame ? 1 : deltaSeconds);
+    const state = this.applyTimelineState(deltaSeconds, this.snapCameraOnNextFrame);
     this.snapCameraOnNextFrame = false;
     this.applyPendingPalette();
 
-    const elapsedSeconds = timestamp / 1_000;
-    this.world.update(interpolateObservatoryTimeline(this.directorProgress), elapsedSeconds, deltaSeconds);
+    this.worldTime += deltaSeconds;
+    this.world.update(state, this.worldTime, deltaSeconds);
     this.renderer.info.reset();
-    if (this.composer && this.quality.postProcessing) this.composer.render();
+    if (this.lens && this.currentPalette) this.lens.render(this.renderer, this.scene, this.camera, isLightWorldPalette(this.currentPalette));
     else this.renderer.render(this.scene, this.camera);
 
     if (!this.firstFramePresented) {
@@ -619,7 +610,7 @@ export class ObservatoryController {
       this.setRenderState("ready");
     }
 
-    this.collectPerformanceSample(rawDelta, timestamp);
+    if (!settled) this.collectPerformanceSample(rawDelta, timestamp);
     this.updateDiagnostics(rawDelta, timestamp);
     this.frameHandle = window.requestAnimationFrame((next) => this.renderFrame(next));
   }
@@ -646,13 +637,8 @@ export class ObservatoryController {
     // here so a GPU downgrade actually reduces the pixel workload.
     this.resize();
     if (!next.postProcessing) {
-      // Keep the existing composer allocated until final dispose. Rendering
-      // switches directly to the renderer, so a quality downgrade never tears
-      // down or recreates full-screen targets during a scroll gesture.
-      this.postProcessingGeneration += 1;
-      if (this.bloomPass) this.bloomPass.enabled = false;
-    } else {
-      void this.configurePostProcessing();
+      this.lens?.dispose();
+      this.lens = null;
     }
     this.performanceWarmupStartedAt = 0;
     this.performanceWindowStartedAt = 0;
@@ -696,7 +682,7 @@ export class ObservatoryController {
   }
 
   private collectPerformanceSample(frameDuration: number, timestamp: number) {
-    if (this.quality.tier === "low" || this.pendingQuality) return;
+    if ((this.quality.tier === "low" && this.quality.frameRateCap <= 30) || this.pendingQuality) return;
     if (this.performanceWarmupStartedAt === 0) {
       this.performanceWarmupStartedAt = timestamp;
       return;
@@ -716,7 +702,7 @@ export class ObservatoryController {
     if (median <= 24) return;
 
     const lowerProfile = getLowerQualityProfile(this.quality.tier);
-    if (lowerProfile.tier === this.quality.tier) return;
+    if (lowerProfile.tier === this.quality.tier && lowerProfile.frameRateCap === this.quality.frameRateCap) return;
     this.pendingQuality = lowerProfile;
     this.updateDebugState();
   }
@@ -838,14 +824,15 @@ export class ObservatoryController {
     this.rootIntersectionObserver = null;
     this.themeObserver = null;
     this.themeMedia = null;
-    this.releaseGpuResources(true);
+    // A live canvas can be reused after a motion preference change or bfcache restore.
+    // Forcing a loss there would also invalidate the next renderer's context.
+    this.releaseGpuResources(!this.canvas.isConnected);
     this.pendingQuality = null;
     this.pendingPointerSample = null;
     this.currentPalette = null;
     this.targetPalette = null;
     this.sections = [];
     this.sectionCenters = [];
-    this.sectionStarts = [];
     this.frameSamples.length = 0;
     this.diagnosticFrameSamples.length = 0;
     this.updateDebugState("disposed");

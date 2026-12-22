@@ -10,21 +10,21 @@ export const OBSERVATORY_WORLD_SPAN = 459;
  * dolly along the meridian deck.
  */
 export const OBSERVATORY_CAMERA_CONTROL_POINTS: readonly Vec3Tuple[] = [
-  [0, 12, 46],
-  [-3, 8.5, -36],
-  [2, 10, -115],
-  [3, 8.5, -204],
-  [0, 10, -290],
-  [0, 12, -354]
+  [0, 11.7, 46],
+  [-1.8, 8.5, -38],
+  [3.8, 9.2, -120],
+  [-2, 14.5, -204],
+  [1.2, 8.7, -286],
+  [0, 10, -354]
 ] as const;
 
 export const OBSERVATORY_LOOK_CONTROL_POINTS: readonly Vec3Tuple[] = [
-  [0, 9, -14],
-  [17, 6, -78],
-  [-3, 7, -167.5],
-  [-17, 6, -246],
-  [0, 7, -343],
-  [0, 9, -408]
+  [0, 9.3, -14],
+  [18, 7.7, -80],
+  [-1, 6.2, -167],
+  [-20, 10.7, -247],
+  [-18, 8.5, -329],
+  [0, 9.8, -408]
 ] as const;
 
 export interface ObservatoryCameraRouteSample {
@@ -41,8 +41,46 @@ export interface ObservatoryAspectFraming {
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const vectors = (points: readonly Vec3Tuple[]) => points.map(([x, y, z]) => new THREE.Vector3(x, y, z));
-const cameraCurve = new THREE.CatmullRomCurve3(vectors(OBSERVATORY_CAMERA_CONTROL_POINTS), false, "centripetal");
-const lookCurve = new THREE.CatmullRomCurve3(vectors(OBSERVATORY_LOOK_CONTROL_POINTS), false, "centripetal");
+// Each leg has a midpoint. Dip through the cord, clear the two bridges, then
+// rise over the roofline. Look ahead independently to lead the turns.
+function makeTrack(stops: readonly Vec3Tuple[], midpoints: Vec3Tuple[]) {
+  const knots = stops.flatMap((p, i) => i < midpoints.length ? [p, midpoints[i]] : [p]);
+  return new THREE.CatmullRomCurve3(vectors(knots), false, "centripetal");
+}
+const cameraCurve = makeTrack(OBSERVATORY_CAMERA_CONTROL_POINTS, [
+  [1.1, 5.1, 4], [2.6, 6.4, -79], [0, 11.4, -162], [-4.3, 12, -245], [1.9, 11.5, -320]
+]);
+const lookCurve = makeTrack(OBSERVATORY_LOOK_CONTROL_POINTS, [
+  [1.8, 6.4, -47], [9, 6.3, -126], [-7, 6.3, -212], [-17, 8.7, -295], [-6, 8.9, -373]
+]);
+
+export interface CameraMotion { position: number; velocity: number }
+
+// Small offset around the authored frame. The lens stays aimed at the
+// landmark, with less motion in portrait and while traversing the canal.
+export function canalDrift(seconds: number, velocity: number, portrait: number) {
+  const scale = (1 - .58 * portrait) / (1 + .64 * velocity * velocity);
+  return {
+    x: scale * (.43 * Math.sin(seconds * .21) + .13 * Math.sin(seconds * .39)),
+    y: scale * (.115 * Math.sin(seconds * .53) + .065 * Math.sin(seconds * .29)),
+    z: scale * .5 * Math.sin(seconds * .26),
+    roll: scale * .0017 * Math.sin(seconds * .33)
+  };
+}
+
+/** Exact critically damped step. Preserve velocity on retargeting without overshooting a stop. */
+export function advanceCamera(motion: CameraMotion, target: number, dt: number): CameraMotion {
+  const gap = motion.position - target;
+  if (Math.abs(gap) < .000015 && Math.abs(motion.velocity) < .00015) return { position: target, velocity: 0 };
+  const rate = 10.5;
+  const decay = Math.exp(-rate * dt);
+  const slope = motion.velocity + rate * gap;
+  const nextGap = (gap + slope * dt) * decay;
+  if (nextGap * gap <= 0) return { position: target, velocity: 0 };
+  const position = target + nextGap;
+  if (position < 0 || position > 5) return { position: THREE.MathUtils.clamp(position, 0, 5), velocity: 0 };
+  return { position, velocity: (motion.velocity - rate * slope * dt) * decay };
+}
 const routeStops = OBSERVATORY_TIMELINE.map((keyframe) => keyframe.routeProgress);
 
 /** Maps the non-uniform story route values onto the six exact spline knots. */

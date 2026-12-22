@@ -22,7 +22,7 @@ const PROFILES: Record<ObservatoryQualityTier, ObservatoryQualityProfile> = {
   },
   low: {
     tier: "low",
-    pixelRatioCap: 1,
+    pixelRatioCap: 1.35,
     avatarSegments: 20,
     // Low is the steady-state tier on many integrated GPUs. The art-directed
     // facade rhythm is authored at detail 1; repeated remote fixtures remain
@@ -41,7 +41,7 @@ const PROFILES: Record<ObservatoryQualityTier, ObservatoryQualityProfile> = {
   },
   standard: {
     tier: "standard",
-    pixelRatioCap: 1.35,
+    pixelRatioCap: 1.5,
     avatarSegments: 44,
     worldDetail: 2,
     terrainSegments: 88,
@@ -52,11 +52,11 @@ const PROFILES: Record<ObservatoryQualityTier, ObservatoryQualityProfile> = {
     orbitSegments: 96,
     frameRateCap: 60,
     pointerInteraction: true,
-    postProcessing: false
+    postProcessing: true
   },
   enhanced: {
     tier: "enhanced",
-    pixelRatioCap: 1.5,
+    pixelRatioCap: 2,
     avatarSegments: 64,
     worldDetail: 3,
     terrainSegments: 120,
@@ -67,7 +67,7 @@ const PROFILES: Record<ObservatoryQualityTier, ObservatoryQualityProfile> = {
     orbitSegments: 144,
     frameRateCap: 60,
     pointerInteraction: true,
-    postProcessing: false
+    postProcessing: true
   }
 };
 
@@ -143,7 +143,14 @@ export function decideObservatoryQuality(root: HTMLElement, canvas: HTMLCanvasEl
   const constrained = (memory > 0 && memory <= 4) || (concurrency > 0 && concurrency <= 4);
 
   if (compactViewport || constrained || coarsePointer) {
-    return { profile: cloneProfile("low"), reason: "constrained-device", context, reducedMotion, saveData };
+    const profile = cloneProfile("low");
+    // Small displays have fewer pixels. Use that headroom for smooth motion
+    // on capable devices, while low-memory phones keep their original cap.
+    if (!constrained) {
+      profile.frameRateCap = 60;
+      if (compactViewport) profile.pixelRatioCap = 1.8;
+    }
+    return { profile, reason: "constrained-device", context, reducedMotion, saveData };
   }
 
   const enhancedEvidence =

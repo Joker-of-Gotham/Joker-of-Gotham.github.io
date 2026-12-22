@@ -2,36 +2,16 @@
    Animation System — Cinematic Dark Depth
    ═══════════════════════════════════════════ */
 
-/* ── Scroll-triggered entrance ── */
-[data-animate] {
-  opacity: 0;
-  transform: translateY(28px);
-  transition:
-    opacity var(--duration-slow) var(--ease-out),
-    transform var(--duration-slow) var(--ease-out);
-  animation: animate-fallback 0s 1.5s forwards;
-}
-
-@keyframes animate-fallback {
-  to { opacity: 1; transform: none; }
-}
-
-[data-animate="fade-scale"] {
-  transform: scale(0.96);
-}
-
-[data-animate="slide-left"] {
-  transform: translateX(-24px);
-}
-
-[data-animate="slide-right"] {
-  transform: translateX(24px);
-}
-
-[data-animate].in-view {
-  opacity: 1;
-  transform: translateY(0) scale(1) translateX(0);
-  animation: none;
+/* Only defer elements known to be below the fold. Direct links, search
+   results and a page with scripts disabled must always be readable. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-animate].reveal-pending:not(:focus-within,:target) {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  [data-animate].in-view {
+    transition: opacity .36s ease-out, transform .46s var(--motion-ease-out);
+  }
 }
 
 /* Stagger children inside grids */
@@ -131,25 +111,6 @@
 
 .link-hover-line:hover::after {
   width: 100%;
-}
-
-/* ── View transitions ── */
-::view-transition-old(root) {
-  animation: var(--motion-duration-normal) var(--motion-ease-out) both fade-out-vt;
-}
-
-::view-transition-new(root) {
-  animation: var(--motion-duration-normal) var(--motion-ease-out) both fade-in-vt;
-}
-
-@keyframes fade-out-vt {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-@keyframes fade-in-vt {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 /* ── Reduced motion ── */

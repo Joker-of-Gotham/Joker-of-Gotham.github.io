@@ -1,9 +1,10 @@
 ---
+import ArticleNeighbors from '@/components/reading/ArticleNeighbors.astro';
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import ArticleBody from '@/components/reading/ArticleBody.astro';
 import Card from "@/components/ui/Card.astro";
 import Comments from "@/components/ui/Comments.astro";
-import ResponsiveCover from "@/components/media/ResponsiveCover.astro";
+import ArticleHeader from "@/components/reading/ArticleHeader.astro";
 import type { BlogEntry } from '@/lib/content/queries';
 import { getPublishedBlogPosts, getRoadmapNodes, getArtifacts, normalizeSlug, formatDate, readingTimeFromBody } from "@/lib/content/queries";
 import { computeSimilarPosts } from "@/lib/content/similarity";
@@ -11,6 +12,7 @@ import "@/styles/archive.css";
 import "@/styles/library.css";
 import WritingLinks from "@/components/library/WritingLinks.astro";
 import DirectoryTrail from '@/components/library/DirectoryTrail.astro';
+import { bookHref, getLibrary } from '@/lib/content/library';
 
 export async function getStaticPaths() {
   const posts = await getPublishedBlogPosts();
@@ -22,6 +24,10 @@ const { Content, headings } = await entry.render();
 const [posts, nodes, artifacts] = await Promise.all([getPublishedBlogPosts(), getRoadmapNodes(), getArtifacts()]);
 
 const currentSlug = normalizeSlug(entry);
+const currentHref = `/blog/${currentSlug}/`;
+const books = entry.data.books.length
+  ? (await getLibrary()).books.filter(book => book.articles.some(article => article.href === currentHref))
+  : [];
 const currentNodeSlugSet = new Set<string>(entry.data.related_nodes as string[]);
 
 for (const node of nodes) {
@@ -65,10 +71,6 @@ if (manualSlugs.length >= TARGET_RELATED) {
   );
 }
 
-const currentIndex = posts.findIndex((post) => post.id === entry.id);
-const newerPost = currentIndex > 0 ? posts[currentIndex - 1] : null;
-const olderPost = currentIndex >= 0 && currentIndex < posts.length - 1 ? posts[currentIndex + 1] : null;
-
 const readMinutes = entry.data.reading_time ?? readingTimeFromBody(entry.body);
 ---
 
@@ -84,54 +86,21 @@ const readMinutes = entry.data.reading_time ?? readingTimeFromBody(entry.body);
 >
   <article class="archive-page archive-document archive-document--blog">
     <DirectoryTrail section="blog" id={entry.id} />
-    <header class="archive-document-header">
-      {entry.data.cover ? (
-        <div class="archive-document-cover archive-document-cover--image full-bleed">
-          <ResponsiveCover
-            src={entry.data.cover}
-            alt={entry.data.title}
-            loading="eager"
-            fetchpriority="high"
-            sizes="(max-width: 960px) 100vw, 1440px"
-          />
-          <div class="archive-document-cover-scrim" aria-hidden="true" />
-          <div class="archive-document-cover-copy">
-            <p class="archive-kicker"><span aria-hidden="true">A / BLOG</span> Indexed transmission</p>
-            <h1>{entry.data.title}</h1>
-            <dl class="archive-signal-meta" aria-label="Article metadata">
-              <div><dt>Received</dt><dd><time datetime={entry.data.date.toISOString()}>{formatDate(entry.data.date)}</time></dd></div>
-              <div><dt>Collection</dt><dd>{entry.data.collection}</dd></div>
-              <div><dt>Read</dt><dd>{readMinutes} 分钟</dd></div>
-            </dl>
-          </div>
-        </div>
-      ) : (
-        <div class="archive-document-cover archive-document-cover--placeholder full-bleed">
-          <div class="archive-document-cover-copy">
-            <p class="archive-kicker"><span aria-hidden="true">A / BLOG</span> Indexed transmission</p>
-            <h1>{entry.data.title}</h1>
-            <dl class="archive-signal-meta" aria-label="Article metadata">
-              <div><dt>Received</dt><dd><time datetime={entry.data.date.toISOString()}>{formatDate(entry.data.date)}</time></dd></div>
-              <div><dt>Collection</dt><dd>{entry.data.collection}</dd></div>
-              <div><dt>Read</dt><dd>{readMinutes} 分钟</dd></div>
-            </dl>
-          </div>
-        </div>
-      )}
-
-      {entry.data.emoji && (
-        <div class="archive-document-emoji" aria-hidden="true">{entry.data.emoji}</div>
-      )}
-
-      <div class="archive-document-tags" aria-label="Article tags">
-        <span class="archive-document-tags-label">Signal taxonomy</span>
+    <ArticleHeader title={entry.data.title} category={entry.data.categories[0] || entry.data.category || '博客'}
+      date={entry.data.date} minutes={readMinutes} cover={entry.data.cover}>
+      {entry.data.tags.length > 0 && <div class="archive-document-tags" aria-label="文章标签">
         {entry.data.tags.map((tag: string) => <span class="tag-chip">{tag}</span>)}
-      </div>
+      </div>}
       <WritingLinks books={entry.data.books} research={entry.data.research} />
-    </header>
+    </ArticleHeader>
 
     <ArticleBody headings={headings}><Content /></ArticleBody>
 
+    <ArticleNeighbors label="篇" current={currentHref}
+      items={posts.map(item => ({ title: item.data.title, href: `/blog/${normalizeSlug(item)}/` }))} />
+    {books.map(book => <template data-book-sequence={bookHref(book.title)}>
+      <ArticleNeighbors label="篇" current={currentHref} items={book.articles} />
+    </template>)}
     <DirectoryTrail section="blog" id={entry.id} />
     <footer class="archive-document-footer">
       <section class="archive-related-section" aria-labelledby="related-roadmap-title" data-animate>
@@ -176,16 +145,6 @@ const readMinutes = entry.data.reading_time ?? readingTimeFromBody(entry.body);
         )}
       </section>
 
-      <nav class="archive-pagination" aria-label="相邻文章">
-        <div>
-          <span class="archive-kicker">Previous signal</span>
-          {olderPost ? <a href={`/blog/${normalizeSlug(olderPost)}/`}>← {olderPost.data.title}</a> : <span class="archive-pagination-empty">没有更早文章</span>}
-        </div>
-        <div>
-          <span class="archive-kicker">Next signal</span>
-          {newerPost ? <a href={`/blog/${normalizeSlug(newerPost)}/`}>{newerPost.data.title} →</a> : <span class="archive-pagination-empty">没有更新文章</span>}
-        </div>
-      </nav>
 
       <Comments term={entry.data.title} />
     </footer>

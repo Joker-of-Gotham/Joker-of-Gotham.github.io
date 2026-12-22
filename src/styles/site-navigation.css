@@ -3,7 +3,7 @@ body .site-nav {
   display: flex; align-items: center; gap: 2.5rem;
   padding: 1.4rem 5vw; color: var(--color-foreground);
   font-family: var(--font-sans); font-size: 1rem;
-  background: linear-gradient(color-mix(in srgb, var(--color-background) 94%, transparent), color-mix(in srgb, var(--color-background) 88%, transparent) 74%, transparent);
+  background: linear-gradient(var(--color-background), color-mix(in srgb, var(--color-background) 98%, transparent) 74%, transparent);
 }
 body[data-shell-variant="observatory"] .site-nav { color: inherit; background: none; }
 body .site-nav .observatory-brand { color: inherit; font: 600 1.25rem "Space Grotesk", var(--font-sans); letter-spacing: -.035em; }
@@ -24,7 +24,22 @@ body .site-nav .theme-icon-toggle { position: relative; border-radius: 50%; }
   :root:not([data-theme="dark"]) .theme-icon-moon { opacity: 1; transform: rotate(0) scale(1); }
 }
 body .site-nav .theme-icon-toggle:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
-body .site-nav .home-site-nav a { display: flex; align-items: center; min-height: 44px; }
+body .site-nav .home-site-nav a {
+  display: flex; align-items: center; min-height: 44px; position: relative; text-decoration: none;
+}
+body .site-nav .home-site-nav a::after {
+  content: ""; position: absolute; bottom: .34rem; left: 0; right: 0; margin-inline: auto;
+  width: min(100%, 2.6em); height: 1px; background: currentColor;
+  transform-origin: right; transform: scaleX(0);
+}
+body .site-nav .home-site-nav a:is(:hover,:focus-visible,[aria-current])::after {
+  transform: scaleX(1); transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .site-nav .home-site-nav a::after {
+    transition: transform 280ms cubic-bezier(.2,.74,.18,1);
+  }
+}
 body .site-nav .observatory-control { min-height: 44px; min-width: 44px; justify-content: center; }
 body[data-shell-variant="standard"] .main-area { padding-top: 5.6rem; }
 
@@ -35,7 +50,7 @@ body .site-nav .site-avatar { width: 40px; height: 40px; border-radius: 50%; obj
   body .site-nav .home-site-nav { gap: var(--space-4); }
 }
 @media(max-width:960px) {
-  body .site-nav { flex-wrap: wrap; gap: 0 var(--space-4); padding: var(--space-2) 4vw; background: color-mix(in srgb, var(--color-background) 96%, transparent); }
+  body .site-nav { flex-wrap: wrap; gap: 0 var(--space-4); padding: var(--space-2) 4vw; background: color-mix(in srgb, var(--color-background) 99%, transparent); }
   body[data-shell-variant="observatory"] .site-nav { background: color-mix(in srgb, var(--color-background) 92%, transparent); }
   body .site-nav .home-site-nav { display: flex; order: 3; width: 100%; justify-content: space-between; gap: 0; }
   body .site-nav .home-site-nav a { justify-content: center; flex: 1; min-width: 0; font-size: var(--text-sm); }

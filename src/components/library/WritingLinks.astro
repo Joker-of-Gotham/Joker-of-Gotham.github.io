@@ -9,5 +9,5 @@ const research = [...new Set(rawTopics.map(cleanTopic))].filter(Boolean);
 ---
 {(books.length > 0 || research.length > 0) && <nav class="writing-links" aria-label="所属书籍与研究专题" data-pagefind-ignore>
   {research.map(path => <a href={topicHref(cleanTopic(path))}><span>研究</span>{cleanTopic(path).split('/').join(' / ')}<span aria-hidden="true">↗</span></a>)}
-  {books.map(book => <a href={bookHref(book)}><span>阅读</span>《{cleanBook(book)}》<span aria-hidden="true">↗</span></a>)}
+  {books.map(book => <a href={bookHref(book)} data-book-title={book}><span>阅读</span>《{cleanBook(book)}》<span aria-hidden="true">↗</span></a>)}
 </nav>}

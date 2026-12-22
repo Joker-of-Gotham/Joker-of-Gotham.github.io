@@ -7,9 +7,10 @@ import HomeEntries from "./HomeEntries.astro";
 interface Props { hero: ObservatoryHeroCopy; posts: ObservatoryEntry[]; artifacts: ObservatoryEntry[]; topics: ObservatoryEntry[]; }
 const { hero, posts, artifacts, topics } = Astro.props;
 ---
-<div class="observatory" data-observatory-root data-render-state="static" data-quality-tier="poster" data-world-version="12">
+<div class="observatory" data-observatory-root data-render-state="static" data-quality-tier="poster" data-world-version="15">
   <a class="observatory-skip-link" href="#signal-gate-title">跳到首页主要内容</a>
   <ObservatoryCanvas />
+  <div class="city-light-falloff" aria-hidden="true"></div>
   <ObservatoryNav />
   <div class="observatory-chapters">
     <section id="signal-gate" data-observatory-chapter="signal-gate" aria-labelledby="signal-gate-title">

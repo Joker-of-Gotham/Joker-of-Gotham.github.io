@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  advanceCamera,
   OBSERVATORY_CAMERA_CONTROL_POINTS,
   OBSERVATORY_LOOK_CONTROL_POINTS,
   getObservatoryCameraRouteLength,
@@ -13,6 +14,33 @@ const distance = (
 ) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 describe("Selene Meridian cinematic camera director", () => {
+  it("handles a scroll reversal at the same speed across refresh rates", () => {
+    function travel(hz: number) {
+      let motion = { position: 0, velocity: 0 };
+      for (let i = 0; i < hz / 5; i++) motion = advanceCamera(motion, 3, 1 / hz);
+      const before = motion.position;
+      for (let i = 0; i < hz / 5; i++) motion = advanceCamera(motion, 1, 1 / hz);
+      expect(motion.position).toBeGreaterThan(1);
+      expect(motion.position).toBeLessThan(before);
+      expect(motion.velocity).toBeLessThan(0);
+      return motion;
+    }
+    const slow = travel(30), fast = travel(120);
+    expect(slow.position).toBeCloseTo(fast.position, 8);
+    expect(slow.velocity).toBeCloseTo(fast.velocity, 8);
+  });
+
+  it("passes below the entrance rope and above both bridge lanterns", () => {
+    for (let i = 0; i < 1500; i++) {
+      const [x, y, z] = sampleObservatoryCameraRoute(i / 1500).position;
+      if (Math.abs(z + 25) < 2) {
+        expect(y).toBeLessThan(9.6);
+        expect(Math.abs(x)).toBeLessThan(5);
+      }
+      if (Math.min(Math.abs(z + 161), Math.abs(z + 349)) < 4) expect(y).toBeGreaterThan(8.45);
+    }
+  });
+
   it("pins all six story stops to their authored camera and look anchors", () => {
     expect(OBSERVATORY_CAMERA_CONTROL_POINTS).toHaveLength(6);
     expect(OBSERVATORY_LOOK_CONTROL_POINTS).toHaveLength(6);

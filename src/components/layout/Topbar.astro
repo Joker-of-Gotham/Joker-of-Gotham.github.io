@@ -1,10 +1,11 @@
 ---
+import { homeChapterHref } from "@/lib/observatory/route-scene";
 interface Props { title?: string; crumbs?: { label: string; href?: string }[]; home?: boolean; }
 const { home = false } = Astro.props;
 const pathname = Astro.url.pathname;
 ---
 <header class="site-nav observatory-nav-shell" transition:name="site-navigation">
-  <a class="observatory-brand" href={home ? '#signal-gate' : '/'} aria-label="Komari 首页">
+  <a class="observatory-brand" href={home ? '#signal-gate' : homeChapterHref(pathname)} aria-label="Komari 首页">
     <img class="site-avatar" src="/assets/img/observatory/komari-avatar-151602028.jpg" alt="" width="40" height="40" decoding="async" />
     <span>Komari</span>
   </a>

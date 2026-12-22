@@ -1,19 +1,70 @@
-/* One composition per page: never lift the fixed world above article surfaces
-   as an independent snapshot. DOM persistence still retains the GPU context. */
+/* One world stays in the root composition. A clicked cover and the mastheads
+   have independent movement, without taking snapshots of the entire article. */
 html { background: var(--color-background); }
-[data-observatory-visual] { view-transition-name: none !important; }
+[data-observatory-visual], [data-observatory-canvas] { view-transition-name: none !important; }
+[data-passage="cover"] { view-transition-name: reading-cover; }
+[data-passage="depart"] { view-transition-name: leaving-title; }
+[data-passage="arrive"] { view-transition-name: arriving-title; }
+html[data-route-motion] {
+  --pass-x: 0px;
+  --pass-y: 22px;
+  --pass-zoom: .985;
+  --pass-curve: cubic-bezier(.2,.75,.16,1);
+}
+html[data-route-motion="close"], html[data-route-motion="leave"] {
+  --pass-y: -22px;
+  --pass-zoom: 1.012;
+}
+html[data-route-motion="next"] { --pass-x: 42px; --pass-y: 0px; --pass-zoom: 1; }
+html[data-route-motion="previous"] { --pass-x: -42px; --pass-y: 0px; --pass-zoom: 1; }
 ::view-transition-group(root) { animation: none; }
-::view-transition-old(root) {
-  animation: 240ms linear both route-hold;
+::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
+/* Keep a solid image behind the incoming page until it covers the viewport. */
+::view-transition-old(root) { animation: scene-out 365ms linear both; }
+::view-transition-new(root) { animation: scene-in 335ms cubic-bezier(.35,0,.24,1) both; }
+::view-transition-group(site-navigation) { z-index: 5; animation-duration: 300ms; }
+::view-transition-group(leaving-title), ::view-transition-group(arriving-title) { z-index: 1; animation: none; }
+::view-transition-old(leaving-title) { animation: title-out 155ms ease-in both; }
+::view-transition-new(arriving-title) { animation: title-in 420ms 75ms var(--pass-curve) both; }
+::view-transition-group(reading-cover) {
+  z-index: 3;
+  animation-duration: 510ms;
+  animation-timing-function: var(--pass-curve);
+  overflow: clip;
+  border-radius: var(--radius-sm);
+}
+::view-transition-image-pair(reading-cover) { isolation: isolate; height: 100%; }
+::view-transition-old(reading-cover), ::view-transition-new(reading-cover) {
+  height: 100%;
+  object-fit: cover;
   mix-blend-mode: normal;
 }
-::view-transition-new(root) {
-  animation: 240ms cubic-bezier(.2, .7, .3, 1) both route-reveal;
-  mix-blend-mode: normal;
+::view-transition-old(reading-cover) { animation: scene-out 390ms ease both; }
+::view-transition-new(reading-cover) { animation: scene-in 330ms 60ms ease both; }
+@keyframes scene-out { 0%,78% { opacity: 1; } to { opacity: 0; } }
+@keyframes scene-in { from { opacity: 0; } 75%,100% { opacity: 1; } }
+@keyframes title-out {
+  to { opacity: 0; transform: translate3d(calc(-.4 * var(--pass-x)),calc(-.45 * var(--pass-y)),0) scale(.987); }
 }
-::view-transition-group(site-navigation) { animation-duration: 240ms; }
-@keyframes route-hold { from, to { opacity: 1; } }
-@keyframes route-reveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes title-in {
+  from { opacity: 0; transform: translate3d(var(--pass-x),var(--pass-y),0) scale(var(--pass-zoom)); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-route-pending] .site-nav::after {
+    content: ""; position: absolute; inset: 0 0 auto; height: 2px;
+    background: linear-gradient(90deg,transparent,var(--color-metal));
+    transform-origin: left; animation: route-loading 1.8s .13s cubic-bezier(.12,.7,.25,1) both;
+  }
+  html[data-route-arriving] :is(.article-byline,.article-reading-meta,.folio-document-context,.scene-return) {
+    animation: route-settle 330ms .06s var(--pass-curve) backwards;
+  }
+  html[data-route-arriving] .article-reading-meta { animation-delay: .15s; }
+}
+@keyframes route-loading { from { transform: scaleX(0); } to { transform: scaleX(.91); } }
+@keyframes route-settle {
+  from { opacity: 0; transform: translate3d(calc(var(--pass-x) * .4),calc(var(--pass-y) * .55),0); }
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

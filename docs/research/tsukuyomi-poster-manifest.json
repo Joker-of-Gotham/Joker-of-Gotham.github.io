@@ -1,38 +1,98 @@
 [
   {
-    "file": "/assets/img/observatory/tsukuyomi-world-v14-dark.webp",
-    "bytes": 126960,
-    "sha256": "2d31c989105b484796707a0032e39a2f645f1122c32fafee78a2571a72a37ec0",
+    "file": "/assets/img/observatory/canal-observe-dark.webp",
+    "bytes": 142634,
+    "sha256": "b746f15493eaeb82e35c7ec6760a98ee8932126bc70dc50072e16d2d377f30bb",
+    "source": "observe"
+  },
+  {
+    "file": "/assets/img/observatory/canal-structure-dark.webp",
+    "bytes": 149510,
+    "sha256": "430b236f2fc9a0628ec9fcc343162c4f45cbbe0e4285138791cf142947b5149a",
+    "source": "structure"
+  },
+  {
+    "file": "/assets/img/observatory/canal-orchestrate-dark.webp",
+    "bytes": 134584,
+    "sha256": "00efa2841374c5121755bd34c1aa99bb04bf1dc0e2a9b411093412ad44c1b559",
+    "source": "orchestrate"
+  },
+  {
+    "file": "/assets/img/observatory/canal-embodiment-dark.webp",
+    "bytes": 127408,
+    "sha256": "99637ded744de1b34632462e0b6c87531d0c965324a9f3b1ecf8b1c6ea4fd661",
+    "source": "embodiment"
+  },
+  {
+    "file": "/assets/img/observatory/canal-archive-afterlight-dark.webp",
+    "bytes": 118016,
+    "sha256": "e3b574b2bb98c0ec20bb11390413bc777069b8ceceb4373934d10fbaa5121392",
+    "source": "archive-afterlight"
+  },
+  {
+    "file": "/assets/img/observatory/canal-observe-light.webp",
+    "bytes": 137548,
+    "sha256": "5652874e1f6c85df075fcb2fbef5a29d61f64dd4b98f3bccfeacb45a0b9363a9",
+    "source": "observe"
+  },
+  {
+    "file": "/assets/img/observatory/canal-structure-light.webp",
+    "bytes": 141122,
+    "sha256": "3945ddb065aea6a94f85707c050a6d67d5d905b63230f2c88db9ed41752e306b",
+    "source": "structure"
+  },
+  {
+    "file": "/assets/img/observatory/canal-orchestrate-light.webp",
+    "bytes": 133056,
+    "sha256": "c34d676b867a509224518a99871d4a53a0db9f55e43e4e40788c53422b1d96eb",
+    "source": "orchestrate"
+  },
+  {
+    "file": "/assets/img/observatory/canal-embodiment-light.webp",
+    "bytes": 121430,
+    "sha256": "0ef76cb62e6b88788c2b481d2667a99280a20cf6e55242ca9f1d64fed745fb1f",
+    "source": "embodiment"
+  },
+  {
+    "file": "/assets/img/observatory/canal-archive-afterlight-light.webp",
+    "bytes": 112094,
+    "sha256": "f32a0a6340f75c3b2bb5a7f3897b20254123d9f508205038960fd0272eee6ff3",
+    "source": "archive-afterlight"
+  },
+  {
+    "file": "/assets/img/observatory/tsukuyomi-world-v15-dark.webp",
+    "bytes": 420350,
+    "sha256": "d48d2bebe392ed77aaa40d61c716d5bf78ee39719cd268c06dc78c0c6da7f367",
     "source": "desktop-world.png"
   },
   {
-    "file": "/assets/img/observatory/tsukuyomi-world-v14-dark-compact.webp",
-    "bytes": 70316,
-    "sha256": "8ee7729cdcbf2c45829a1b48719897adcf6df2da0c932037c34151facf3a55d6",
+    "file": "/assets/img/observatory/tsukuyomi-world-v15-dark-compact.webp",
+    "bytes": 184186,
+    "sha256": "f73bfaafc3851f89baac3aaf84cfa6c721537a2b68eb5bda4b693f2a7d437bdc",
     "source": "desktop-world.png"
   },
   {
-    "file": "/assets/img/observatory/tsukuyomi-world-v14-dark-portrait.webp",
-    "bytes": 35568,
-    "sha256": "3d2c7b34be947076a4df37f466e05785c61c3cd15993832939cff42d01d6fed6",
+    "file": "/assets/img/observatory/tsukuyomi-world-v15-dark-portrait.webp",
+    "bytes": 166592,
+    "sha256": "0523eef125d95eda3d52d4ca7fa7116efd53592a0f67f03bce66096f933bf52a",
     "source": "phone-world.png"
   },
   {
-    "file": "/assets/img/observatory/tsukuyomi-world-v14-light.webp",
-    "bytes": 128894,
-    "sha256": "f518d1770249e5418369e469c119e230046356432d172e68670503a567bc1755",
+    "file": "/assets/img/observatory/tsukuyomi-world-v15-light.webp",
+    "bytes": 390916,
+    "sha256": "911462e0fd4d1d6b46b73f9375f29c2d79594bbdfd8d0639351ca483f8441119",
     "source": "day-world.png"
   },
   {
-    "file": "/assets/img/observatory/tsukuyomi-world-v14-light-compact.webp",
-    "bytes": 69320,
-    "sha256": "e4e7c9dfc124ca1d19c10d5262caf1269ca721c457f8a8624e0bf394a1786454",
+    "file": "/assets/img/observatory/tsukuyomi-world-v15-light-compact.webp",
+    "bytes": 167922,
+    "sha256": "c853926716d7c890af5d94c3ab5af3e1e86f8d13fceb83257194129719d6844d",
     "source": "day-world.png"
   },
   {
-    "file": "/assets/img/observatory/tsukuyomi-world-v14-light-portrait.webp",
-    "bytes": 29784,
-    "sha256": "44aae6810279d60ab7a229fd09cd4e262e5bde77df9f87efdf6a72a72b20ebef",
+    "file": "/assets/img/observatory/tsukuyomi-world-v15-light-portrait.webp",
+    "bytes": 126952,
+    "sha256": "b094bf34d828ad6584956137dddf79438a656b75cba97f4cf437ad129c39e856",
     "source": "phone-day-world.png"
   }
 ]

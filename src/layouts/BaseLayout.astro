@@ -5,7 +5,7 @@ import "@/styles/route-transitions.css";
 import { ClientRouter } from "astro:transitions";
 import Topbar from "@/components/layout/Topbar.astro";
 import StationaryScene from '@/components/home/observatory/StationaryScene.astro';
-import { sceneForRoute } from '@/lib/observatory/route-scene';
+import { cityStops, homeChapterHref, sceneForRoute } from '@/lib/observatory/route-scene';
 import CommandPalette from "@/components/search/CommandPalette.astro";
 import PagefindFilters from "@/components/search/PagefindFilters.astro";
 
@@ -56,10 +56,6 @@ const routeScene = variant === 'standard' ? sceneForRoute(Astro.url.pathname) : 
     <title>{title} | Chika Komari</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin)} />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" /></noscript>
     <ClientRouter />
     <slot name="head" />
   </head>
@@ -84,6 +80,12 @@ const routeScene = variant === 'standard' ? sceneForRoute(Astro.url.pathname) : 
             <slot name="full-bleed" />
             <main id="main-content" class="main-container page-main" tabindex="-1" data-pagefind-body>
               <PagefindFilters filters={pagefindFilters} />
+              {routeScene && <a data-scene-return class="scene-return" data-pagefind-ignore href={homeChapterHref(Astro.url.pathname)}>
+                <svg width="32" height="16" viewBox="0 0 32 16" fill="none" stroke="currentColor" aria-hidden="true">
+                  <path d="M1 8h30M7 2 1 8l6 6M19 8l4-4 4 4-4 4z" />
+                </svg>
+                <span>{cityStops[routeScene][0]}</span>
+              </a>}
               <slot />
             </main>
           </div>
@@ -259,6 +261,8 @@ const routeScene = variant === 'standard' ? sceneForRoute(Astro.url.pathname) : 
     </script>
 
     <script>
+      import { installRouteMotion } from '@/lib/route-motion';
+      installRouteMotion();
       let _animationObserver: IntersectionObserver | null = null;
 
       function initAnimations() {
@@ -267,24 +271,27 @@ const routeScene = variant === 'standard' ? sceneForRoute(Astro.url.pathname) : 
         const els = document.querySelectorAll("[data-animate]:not(.in-view)");
         if (!els.length) return;
 
-        const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (prefersReduced) {
-          els.forEach((el) => (el as HTMLElement).classList.add("in-view"));
-          return;
-        }
+        const skip = window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+          document.documentElement.dataset.motion === 'reduced' || !('IntersectionObserver' in window);
+        const below = new Set(skip ? [] : [...els].filter(el => el.getBoundingClientRect().top >= innerHeight));
+        els.forEach(el => {
+          el.classList.toggle('reveal-pending', below.has(el));
+          if (!below.has(el)) el.classList.add('in-view');
+        });
+        if (!below.size) return;
 
         _animationObserver = new IntersectionObserver(
           (entries) => {
             entries.forEach((e) => {
               if (e.isIntersecting) {
-                (e.target as HTMLElement).classList.add("in-view");
+                e.target.classList.replace("reveal-pending", "in-view");
                 _animationObserver?.unobserve(e.target);
               }
             });
           },
-          { threshold: 0.05, rootMargin: "0px 0px -20px 0px" }
+          { rootMargin: "0px 0px 60px 0px" }
         );
-        els.forEach((el) => _animationObserver?.observe(el));
+        below.forEach((el) => _animationObserver?.observe(el));
       }
       document.addEventListener("astro:page-load", initAnimations);
       document.addEventListener("astro:before-swap", () => _animationObserver?.disconnect());

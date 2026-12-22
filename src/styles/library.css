@@ -104,9 +104,7 @@
 .musings-year-label { font-family: var(--font-mono); color: var(--color-metal); padding-top: var(--space-6,1.5rem); }
 .musings-year .folio-entry h3 { font: 500 var(--folio-title)/1.6 var(--folio-serif); }
 .musings-year .folio-entry-end { flex-direction: column; gap: var(--space-4,1rem); }
-body .folio-document { padding-top: var(--space-8,2rem); }
 .folio-document-header { max-width: var(--folio-reading-width); width: 100%; margin-inline: auto; padding-bottom: var(--space-8,2rem); border-bottom: 1px solid var(--color-border); }
-.folio-document-header h1 { font-size: clamp(2rem,4.5vw,3.5rem); font-weight: 500; line-height: 1.45; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .folio-deck { font-size: var(--type-lg,1.15rem); color: var(--color-foreground-soft); margin-block: var(--space-6,1.5rem) !important; line-height: 1.9; }
 .folio-document-header > .folio-meta { margin-top: var(--space-6,1.5rem); }
 .writing-links { max-width: var(--folio-reading-width); margin: var(--space-8,2rem) auto 0; display: flex; flex-direction: column; gap: .5rem; width: 100%; }
@@ -141,7 +139,6 @@ body .folio-document { padding-top: var(--space-8,2rem); }
 .paper-discussions a { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .paper-count { font: 400 .85rem var(--font-mono); color: var(--color-muted); margin-left: .5rem; }
 .folio-document-context { margin-top: var(--folio-gap); }
-.folio-illustrated-header .archive-document-cover--image > img { object-position: center 20%; }
 .folio-page > section[aria-label="研究方向"] { margin-top: 0; }
 @media(max-width:1050px) { .book-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } .research-workspace { grid-template-columns: 10rem minmax(0,1fr); } }
 @media(max-width:760px) {

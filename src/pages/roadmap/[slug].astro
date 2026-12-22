@@ -1,12 +1,13 @@
 ﻿---
 import ContentNavigation from '@/components/ui/ContentNavigation.astro';
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import ArticleNeighbors from '@/components/reading/ArticleNeighbors.astro';
 import Badge from "@/components/ui/Badge.astro";
 import Card from "@/components/ui/Card.astro";
 import Comments from "@/components/ui/Comments.astro";
-import ResponsiveCover from "@/components/media/ResponsiveCover.astro";
+import ArticleHeader from "@/components/reading/ArticleHeader.astro";
 import type { CollectionEntry } from "astro:content";
-import { getRoadmapNodes, getPublishedBlogPosts, getArtifacts, normalizeSlug, formatDate } from "@/lib/content/queries";
+import { getRoadmapNodes, getPublishedBlogPosts, getArtifacts, normalizeSlug, formatDate, readingTimeFromBody } from "@/lib/content/queries";
 import { computeRoadmapPointSummary } from "@/lib/content/roadmapMetrics";
 import "@/styles/archive.css";
 
@@ -160,31 +161,18 @@ const crumbs = [
     tags: entry.data.tags
   }}
 >
-  <ContentNavigation items={[{label:"计划",href:"/roadmap/"}, ...parentChain.map(node=>({label:node.data.title,href:`/roadmap/${normalizeSlug(node)}/`}))]} />
-  <section class="archive-page archive-node-detail">
-    <header class="archive-node-console" aria-labelledby="roadmap-node-title">
-      {entry.data.cover && (
-        <div class="archive-node-cover">
-          <ResponsiveCover
-            src={entry.data.cover}
-            alt={entry.data.title}
-            loading="eager"
-            fetchpriority="high"
-            sizes="(max-width: 960px) 100vw, 1200px"
-          />
-        </div>
-      )}
+  <section class="archive-page archive-document archive-node-detail" aria-labelledby="roadmap-node-title">
+    <ContentNavigation items={parentChain.map(node=>({label:node.data.title,href:`/roadmap/${normalizeSlug(node)}/`}))}
+      back={!parentChain.length ? {label:"返回计划", href:"/roadmap/"} : undefined} />
+    <ArticleHeader title={entry.data.title} headingId="roadmap-node-title" category="计划"
+      date={entry.data.last_updated} cover={entry.data.cover} minutes={readingTimeFromBody(entry.body)} />
+    <div class="archive-node-console">
       <div class="archive-node-heading">
         <div class="archive-node-copy">
-          <p class="archive-kicker"><span aria-hidden="true">B / TRAJECTORY</span> Execution node</p>
-          <div>
-            <h1 id="roadmap-node-title">{entry.data.title}</h1>
-            <div class="archive-node-meta">
-              <Badge status={entry.data.status} />
-              <span class="tag-chip">{entry.data.node_level}</span>
-              <span>{entry.data.track}</span>
-              <span>Updated <time datetime={entry.data.last_updated.toISOString()}>{formatDate(entry.data.last_updated)}</time></span>
-            </div>
+          <div class="archive-node-meta">
+            <Badge status={entry.data.status} />
+            <span class="tag-chip">{entry.data.node_level}</span>
+            <span>{entry.data.track}</span>
           </div>
           <p class="archive-node-summary">{entry.data.summary}</p>
         </div>
@@ -207,7 +195,7 @@ const crumbs = [
         <div><dt>Blog links</dt><dd>{relatedPosts.length}</dd></div>
         <div><dt>Artifacts</dt><dd>{relatedArtifacts.length}</dd></div>
       </dl>
-    </header>
+    </div>
 
     <section class="archive-execution-panel" aria-labelledby="execution-table-title">
       <div class="archive-section-heading archive-section-heading--compact">
@@ -275,7 +263,7 @@ const crumbs = [
       </div>
     </section>
 
-    <article class="archive-reading-shell archive-roadmap-reading" aria-label="计划说明">
+    <article class="archive-reading-shell archive-roadmap-reading" aria-label="计划说明" id="article-body" tabindex="-1">
       <div class="archive-reading-marker" aria-hidden="true">
         <span>TRAJECTORY NOTE</span>
         <span>{currentSlug}</span>
@@ -285,6 +273,8 @@ const crumbs = [
       </div>
     </article>
 
+    <ArticleNeighbors label="项" current={`/roadmap/${currentSlug}/`}
+      items={nodes.map(item => ({ title: item.data.title, href: `/roadmap/${normalizeSlug(item)}/` }))} />
     <section class="archive-related-section" aria-labelledby="roadmap-related-blog-title">
       <div class="archive-section-heading archive-section-heading--compact">
         <div><p class="archive-kicker">Research log</p><h2 id="roadmap-related-blog-title">Related Blog Posts</h2></div>

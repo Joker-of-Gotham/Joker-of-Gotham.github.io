@@ -19,10 +19,17 @@ export function installObservatoryDomMotion(): void {
     const sections = [...root.querySelectorAll<HTMLElement>("[data-observatory-chapter]")];
     if (sections.length === 0) return;
     const frames = sections.map(section => section.querySelector<HTMLElement>(".observatory-chapter-frame"));
+    const cards = frames.map(frame => frame?.querySelectorAll<HTMLElement>(".home-entries li"));
     const abort = new AbortController();
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const reset = () => {
-      frames.forEach(frame => { if (frame) { frame.removeAttribute("style"); frame.querySelectorAll(".home-entries li").forEach(card => card.removeAttribute("style")); frame.inert = false; } });
+      frames.forEach((frame, index) => {
+        if (!frame) return;
+        frame.removeAttribute("style");
+        delete frame.dataset.readingPose;
+        cards[index]?.forEach(card => card.removeAttribute("style"));
+        frame.inert = false;
+      });
       delete root.dataset.domMotion;
     };
     const observer = new MutationObserver(() => {
@@ -33,22 +40,23 @@ export function installObservatoryDomMotion(): void {
     const sync = (event: Event) => {
       if (motion.matches) return;
       const progress = (event as CustomEvent<number>).detail;
-      root.dataset.domMotion = "active";
+      if (root.dataset.domMotion !== "active") root.dataset.domMotion = "active";
       frames.forEach((frame, index) => {
         if (!frame) return;
         const distance = progress - index;
         const { opacity: alpha, offset } = sampleReadingPose(distance);
+        if (alpha === 0 && frame.style.opacity === "0") return;
+        if (alpha === 1 && frame.dataset.readingPose === "settled") return;
         frame.style.opacity = String(alpha);
         const side = index === 3 ? -1 : 1;
         frame.style.transform = offset === 0 ? 'none' : `perspective(1400px) translate3d(${offset * side * 3}rem, ${-offset * 1.8}rem, ${-Math.abs(offset) * 90}px) rotateY(${offset * side * 4}deg)`;
         frame.dataset.readingPose = offset === 0 ? 'settled' : 'transit';
-        frame.querySelectorAll<HTMLElement>('.home-entries li').forEach((card, order) => {
+        cards[index]?.forEach((card, order) => {
           card.style.transform = offset === 0 ? 'none' : `translate3d(0, ${-offset * (order + 1) * .6}rem, ${-Math.abs(offset) * (order + 1) * 14}px)`;
         });
         frame.style.visibility = alpha > 0.02 ? "visible" : "hidden";
         frame.inert = alpha < 0.5;
       });
-      root.style.setProperty("--journey-progress", String(progress / 5));
     };
     root.addEventListener("observatory:direct", sync, { signal: abort.signal });
     cleanup = (restore = true) => {
@@ -58,6 +66,7 @@ export function installObservatoryDomMotion(): void {
     };
   };
   document.addEventListener("astro:page-load", mount);
+  document.addEventListener("astro:after-swap", mount);
   // Keep the outgoing composition and its height stable for the transition snapshot.
   document.addEventListener("astro:before-swap", () => { cleanup?.(false); cleanup = undefined; mountedRoot = null; });
   window.addEventListener("pagehide", () => { cleanup?.(false); cleanup = undefined; mountedRoot = null; });

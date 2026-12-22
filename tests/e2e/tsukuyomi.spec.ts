@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const output = resolve("artifacts/tsukuyomi-v12-2026-09-08");
+const output = resolve("artifacts/tsukuyomi-v15");
 const chapters = ["signal-gate", "observe", "structure", "orchestrate", "embodiment", "archive-afterlight"];
 
 for (const viewport of [
@@ -31,7 +31,7 @@ for (const viewport of [
     await page.goto("/");
     const root = page.locator("[data-observatory-root]");
     await expect(root).toHaveAttribute("data-render-state", "ready", { timeout: 20_000 });
-    await expect(root).toHaveAttribute("data-world-version", "12");
+    await expect(root).toHaveAttribute("data-world-version", "15");
     await expect(root).toHaveAttribute("data-environment-status", "ready");
     const samples = [];
     for (const chapter of chapters) {
@@ -89,10 +89,10 @@ test("portrait fallback follows the selected theme with reduced motion", async (
   await page.goto("/");
   const root = page.locator("[data-observatory-root]"), poster = page.locator("[data-observatory-world-plate]");
   await expect(root).toHaveAttribute("data-render-state", "static");
-  await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.complete && image.currentSrc.endsWith("tsukuyomi-world-v14-dark-portrait.webp"))).toBe(true);
+  await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.complete && image.currentSrc.endsWith("tsukuyomi-world-v15-dark-portrait.webp"))).toBe(true);
   await page.locator("[data-observatory-theme-toggle]").click();
   await expect(root).toHaveAttribute("data-resolved-theme", "light");
-  await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.complete && image.currentSrc.endsWith("tsukuyomi-world-v14-light-portrait.webp"))).toBe(true);
+  await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.complete && image.currentSrc.endsWith("tsukuyomi-world-v15-light-portrait.webp"))).toBe(true);
   await page.screenshot({ path: resolve(output, "phone-static-light.png") });
 });
 
@@ -101,7 +101,7 @@ test("portrait scene is a real decoded image even without JavaScript", async ({ 
   try {
     const page = await context.newPage(); await page.goto("/");
     const poster = page.locator("[data-observatory-world-plate]");
-    await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth === 390)).toBe(true);
+    await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth === 780)).toBe(true);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.screenshot({ path: resolve(output, "phone-no-javascript.png") });
   } finally { await context.close(); }

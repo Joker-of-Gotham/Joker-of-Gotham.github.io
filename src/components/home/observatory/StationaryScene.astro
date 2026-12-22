@@ -3,13 +3,22 @@ import '@/styles/observatory.css';
 import '@/styles/route-scene.css';
 import ObservatoryCanvas from './ObservatoryCanvas.astro';
 import type { ObservatoryChapterId } from '@/lib/observatory/types';
+import { readingScene, scenePlate } from '@/lib/observatory/route-scene';
 interface Props { chapter?: ObservatoryChapterId; }
 const { chapter } = Astro.props;
+const landscape = chapter ?? readingScene(Astro.url.pathname) ?? 'signal-gate';
 ---
-<div class="observatory observatory-stationary" data-observatory-root data-scene-chapter={chapter} data-scene-dormant={!chapter ? 'true' : undefined} data-render-state="static" data-quality-tier="poster" data-world-version="12" aria-hidden="true">
-  <ObservatoryCanvas />
+<div class="observatory observatory-stationary" data-observatory-root data-scene-chapter={chapter} data-scene-dormant={!chapter ? 'true' : undefined} data-render-state="static" data-quality-tier="poster" data-world-version="15" aria-hidden="true">
+  <ObservatoryCanvas stationary />
+  <div class="route-landscape" data-route-landscape={landscape}
+    style={`--dusk:url("${scenePlate(landscape,'dark')}");--dawn:url("${scenePlate(landscape,'light')}")`}></div>
+  {!chapter && (
+    <div class="river-lights">
+      <i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+  )}
 </div>
-{chapter && <div class="site-scene-shade" aria-hidden="true"></div>}
+<div class="site-scene-shade" aria-hidden="true"></div>
 <script>
   import { installObservatoryBootstrap } from '@/lib/observatory/bootstrap';
   installObservatoryBootstrap();

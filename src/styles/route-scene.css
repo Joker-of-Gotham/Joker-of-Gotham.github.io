@@ -1,10 +1,137 @@
-.observatory.observatory-stationary { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
-.observatory.observatory-stationary[data-scene-dormant] { display: none; }
-.site-scene-shade { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: color-mix(in srgb, var(--color-background) 83%, transparent); }
-body[data-scene-page] .site-shell { position: relative; z-index: 2; }
-body[data-scene-page] .archive-page { background: transparent; }
-/* Small labels must remain legible over the darkest parts of the light scene. */
-:root[data-theme="light"] body[data-scene-page] { --color-muted: var(--color-foreground-soft); }
+/* The scene and its contrast layer belong to the viewport, even on very long pages. */
+.observatory.observatory-stationary, .site-scene-shade {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+}
+.observatory-stationary .route-landscape {
+  position: absolute; inset: 0;
+  background: var(--dusk) center / cover no-repeat;
+  z-index: 0; opacity: 1;
+}
+.observatory-stationary .observatory-visual { background: var(--color-background); }
+/* A cold load fades the plate over a fully opaque first frame. A carried
+   canvas already contains the previous shot and needs no extra image. */
+.observatory-stationary .observatory-canvas { transition: none; }
+.observatory-stationary:is([data-render-state="ready"],[data-render-state="degraded"],[data-render-state="suspended"]):not([data-scene-dormant]) .route-landscape {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--city-transition), visibility 0s var(--motion-duration-slow);
+}
+.observatory-stationary[data-retained]:not([data-scene-dormant],[data-render-state="failed"],[data-render-state="static"]) .route-landscape { display: none; }
+.observatory-stationary[data-scene-dormant] .observatory-visual { display: none; }
+.site-scene-shade {
+  --wash: var(--color-background);
+  z-index: 1;
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--wash) 84%, transparent) 0%,
+      color-mix(in srgb, var(--wash) 59%, transparent) 40%, transparent 97%),
+    linear-gradient(180deg, color-mix(in srgb, var(--wash) 44%, transparent),
+      color-mix(in srgb, var(--wash) 54%, transparent) 50%, color-mix(in srgb, var(--wash) 65%, transparent));
+}
+body[data-shell-variant="standard"] .site-shell { position: relative; z-index: 2; }
+body[data-shell-variant="standard"] .archive-page { background: transparent; }
+
+/* Keep the skyline legible at the edges and quiet behind the text column.
+   Only the stationary picture is softened, never the article or the live canvas. */
+.observatory-stationary[data-scene-dormant] { overflow: clip; }
+.observatory-stationary[data-scene-dormant] .route-landscape {
+  inset: -6px;
+  filter: blur(2.5px) saturate(.78);
+}
+/* Only small points in the margins move while the renderer sleeps. */
+.river-lights { display: none; }
+@media screen and (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .river-lights[data-drifting] {
+    display: block; position: absolute; inset: 0;
+    color: color-mix(in srgb, var(--color-metal) 60%, var(--color-foreground));
+  }
+  .river-lights i {
+    position: absolute; width: 4px; aspect-ratio: 1; border-radius: 50%; opacity: 0;
+    background: currentColor; box-shadow: 0 0 6px 2px currentColor;
+    animation: river-light 14s ease-in-out infinite;
+  }
+  .river-lights i:nth-child(1) { left: 4%; top: 62%; animation-delay: -4s; }
+  .river-lights i:nth-child(2) { left: 10%; top: 80%; animation-duration: 18s; animation-delay: -12s; }
+  .river-lights i:nth-child(3) { left: 7%; top: 44%; animation-duration: 12s; animation-delay: -9s; }
+  .river-lights i:nth-child(4) { right: 5%; top: 50%; animation-duration: 16s; animation-delay: -11s; }
+  .river-lights i:nth-child(5) { right: 10%; top: 71%; animation-duration: 13s; animation-delay: -3s; }
+  .river-lights i:nth-child(6) { right: 6%; top: 93%; animation-duration: 19s; animation-delay: -8s; }
+}
+@keyframes river-light {
+  0% { transform: translate3d(0,0,0) scale(.55); }
+  32% { transform: translate3d(14px,-6vh,0); opacity: .74; }
+  60% { transform: translate3d(-11px,-11vh,0) scale(.72); opacity: .35; }
+  76% { opacity: .63; }
+  100% { transform: translate3d(9px,-18vh,0) scale(.55); }
+}
+body:not([data-scene-page]) .site-scene-shade {
+  --ink: color-mix(in srgb, var(--wash) 62%, var(--scene-fog-color));
+  background:
+    linear-gradient(90deg, transparent, color-mix(in srgb,var(--ink) 61%,transparent) max(14%, 50% - 22rem),
+      color-mix(in srgb,var(--ink) 67%,transparent) 50%,
+      color-mix(in srgb,var(--ink) 61%,transparent) min(86%, 50% + 22rem), transparent),
+    linear-gradient(to bottom, color-mix(in srgb,var(--ink) 75%,transparent) 0%,
+      color-mix(in srgb,var(--ink) 51%,transparent) 43%,color-mix(in srgb,var(--ink) 66%,transparent) 100%);
+}
+
+.scene-return {
+  width: fit-content; display: inline-flex; gap: .8rem; align-items: center; min-height: 44px;
+  margin: -.85rem 0 .1rem; text-decoration: none; letter-spacing: .16em; font-size: .8rem;
+  color: var(--color-metal);
+}
+.scene-return svg { transition: transform .28s ease; }
+.scene-return:hover svg { transform: translateX(-5px); }
+.scene-return:hover { color: var(--color-foreground); }
+body[data-scene-page] :is(.archive-masthead,.folio-masthead) {
+  border-top: 0; min-height: 0; padding: .35rem 0 clamp(1.1rem,2vw,1.65rem);
+}
+body[data-scene-page] :is(.archive-masthead,.folio-masthead) h1 {
+  font-family: "Iowan Old Style", "Baskerville", Georgia, "Times New Roman", "Songti SC", "STSong", "SimSun", serif;
+  font-weight: 500; font-size: clamp(3rem,5.8vw,5.6rem);
+  line-height: 1.12; letter-spacing: -.035em;
+}
+body[data-scene-page] .archive-masthead::after { display: none; }
+body[data-scene-page] .archive-page { gap: clamp(1.25rem,2vw,2rem); }
+body[data-scene-page] .archive-page .roadmap-toolbar { padding-bottom: 1rem; }
+body .main-container:has(> .archive-document) { padding-block-start: clamp(.75rem,1vw,1rem); }
+body[data-shell-variant="standard"] .archive-document {
+  --document-gap: clamp(1.5rem,3vw,2.4rem);
+  row-gap: var(--document-gap);
+}
+body .archive-document, body .archive-document-header, body .archive-document-footer {
+  grid-template-columns: minmax(0,1fr);
+}
+.archive-document > *, .archive-prose, .archive-reading-shell { min-width: 0; }
+body[data-shell-variant="standard"] .archive-document > .content-navigation:first-child {
+  margin-block: 0 calc(.5rem - var(--document-gap));
+}
+/* The outline and keyboard jumps need real block heights even before a
+   paragraph enters the viewport. Only defer repeated list thumbnails. */
+@media screen {
+  .journal-entry:not(.journal-featured), .archive-record-list > li:nth-child(n+4),
+  .folio-entries > li:nth-child(n+5) {
+    content-visibility: auto; contain-intrinsic-block-size: auto 12rem;
+  }
+}
+:root[data-theme="light"] .route-landscape { background-image: var(--dawn); }
+:root[data-theme="light"] body[data-shell-variant="standard"] { --color-muted: var(--color-foreground-soft); }
+:root[data-theme="light"] .archive-prose.content a:not(.text-link) { color: var(--color-primary-hover); }
 @media(prefers-color-scheme:light) {
-  :root:not([data-theme="dark"]) body[data-scene-page] { --color-muted: var(--color-foreground-soft); }
+  :root:not([data-theme="dark"]) .route-landscape { background-image: var(--dawn); }
+  :root:not([data-theme="dark"]) body[data-shell-variant="standard"] { --color-muted: var(--color-foreground-soft); }
+  :root:not([data-theme="dark"]) .archive-prose.content a:not(.text-link) { color: var(--color-primary-hover); }
+}
+.content-navigation .return-to-results {
+  color: var(--color-primary); font-weight: 500; display: inline-flex; align-items: center; min-height: 44px;
+}
+@media (max-width:720px) {
+  .site-scene-shade {
+    background: linear-gradient(180deg,color-mix(in srgb,var(--wash) 68%,transparent) 12%,
+      color-mix(in srgb,var(--wash) 74%,transparent) 47%,color-mix(in srgb,var(--wash) 70%,transparent));
+  }
+  body:not([data-scene-page]) .site-scene-shade {
+    background: linear-gradient(180deg,color-mix(in srgb,var(--ink) 84%,transparent),
+      color-mix(in srgb,var(--ink) 76%,transparent) 50%,color-mix(in srgb,var(--ink) 84%,transparent));
+  }
+  body .archive-document-cover { inline-size: 100%; aspect-ratio: 1.62; }
+  .scene-return { margin: 0; }
 }

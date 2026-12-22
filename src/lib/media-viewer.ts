@@ -155,11 +155,12 @@ export function installMediaViewer() {
       button.dataset.mediaOpen = 'true'; button.textContent = '放大查看 ↗';
       host.append(button);
     });
-    document.querySelectorAll<HTMLElement>('.archive-document-cover--image, .archive-node-cover').forEach(host => {
+    document.querySelectorAll<HTMLElement>('.archive-document-cover--image').forEach(host => {
       if (!host.querySelector('img') || host.querySelector('[data-media-open]')) return;
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'media-expand media-expand-cover';
-      button.dataset.mediaOpen = 'true'; button.textContent = '查看图片 ↗';
+      button.dataset.mediaOpen = 'true';
+      button.setAttribute('aria-label', '查看图片');
       host.append(button);
     });
   }
